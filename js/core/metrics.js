@@ -98,7 +98,8 @@ export class TraceMeter {
     if (isIn) { this.inside += dt; if (best > this.idx) this.idx = best; } else this.outside += dt;
     this.devSum += bd * dt;
     const a = this.path[Math.max(0, best - 1)], b = this.path[Math.min(this.path.length - 1, best + 1)];
-    this.jitter.add(Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) * bd);
+    // Perpendicular (not nearest-sample) deviation, so sample spacing adds no false wobble.
+    this.jitter.add(((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / (dist(a, b) || 1));
     return { inside: isIn, progress: this.progress };
   }
   get progress() { return this.idx / (this.path.length - 1); }
