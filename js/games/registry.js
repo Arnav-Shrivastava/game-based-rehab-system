@@ -1,0 +1,126 @@
+/**
+ * Every game: how it is listed, set up, stored and reported.
+ * `best` is the headline result used for charts and personal best.
+ */
+
+const DURATION = { key: 'minutes', label: 'Length', choices: [[1, '1 min'], [2, '2 min'], [3, '3 min'], [5, '5 min']], value: 2 };
+const SIZE = { key: 'size', label: 'Target size', choices: [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], value: 'medium' };
+const SPEED = { key: 'speed', label: 'Speed', choices: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']], value: 'normal' };
+const COUNT = { key: 'count', label: 'Balls', choices: [[6, '6'], [9, '9'], [12, '12'], [18, '18']], value: 9 };
+const ROUNDS = { key: 'rounds', label: 'Rounds', choices: [[1, '1'], [2, '2'], [3, '3'], [5, '5']], value: 3 };
+
+const ACC = { key: 'accuracy', label: 'Accuracy', unit: '%', better: 'high' };
+
+export const GROUPS = [
+  { id: 'arm', name: 'Arm and hand', desc: 'Reaching, raising and steady control', icon: 'hand' },
+  { id: 'balance', name: 'Balance', desc: 'Controlled leaning, seated or standing', icon: 'balance' },
+  { id: 'mind', name: 'Memory and attention', desc: 'Find, alternate, sort and remember', icon: 'mind' },
+  { id: 'daily', name: 'Daily tasks', desc: 'Everyday steps in the right order', icon: 'task' },
+];
+
+export const GAMES = [
+  {
+    id: 'reach', group: 'arm', name: 'Reach & Pop', gameType: 'movement-reach-pop', level: 1, camera: 'pose', needs: ['lsh', 'rsh'],
+    desc: 'Reach out and touch targets placed around you.',
+    steps: ['Sit or stand facing the camera.', 'Reach out with your hand.', 'Touch each bubble to pop it.'],
+    options: [{ key: 'side', label: 'Hand', choices: [['both', 'Either'], ['left', 'Left only'], ['right', 'Right only']], value: 'both' }, SIZE, SPEED, DURATION],
+    best: { key: 'reachMax', label: 'Furthest reach', unit: ' shoulder widths', better: 'high' }, load: () => import('./reach.js'),
+  },
+  {
+    id: 'raise', group: 'arm', name: 'Arm Raise', gameType: 'movement-arm-raise', level: 4, camera: 'pose', needs: ['lsh', 'rsh', 'lel', 'rel', 'lhip', 'rhip'],
+    desc: 'Raise your arm to the side to pick fruit.',
+    steps: ['Face the camera with your arms by your sides.', 'Raise your arm out to the side until you reach the fruit.', 'Hold still, then lower your arm slowly.'],
+    options: [{ key: 'side', label: 'Arm', choices: [['left', 'Left'], ['right', 'Right']], value: 'right' },
+      { key: 'reps', label: 'Fruit', choices: [[4, '4'], [6, '6'], [8, '8'], [12, '12']], value: 6 }],
+    best: { key: 'peakAngle', label: 'Highest raise', unit: '°', better: 'high' }, load: () => import('./arm-raise.js'),
+  },
+  {
+    id: 'bilateral', group: 'arm', name: 'Two-Hand Catch', gameType: 'movement-bilateral-catch', level: 3, camera: 'pose', needs: ['lsh', 'rsh'],
+    desc: 'Touch two bubbles, one with each hand, together.',
+    steps: ['Face the camera with both hands visible.', 'A pair of bubbles appears.', 'Touch the left one with your left hand and the right one with your right hand, together.'],
+    options: [SIZE, SPEED, DURATION],
+    best: { key: 'avgSyncDelay', label: 'Hand timing gap', unit: ' ms', better: 'low' }, load: () => import('./bilateral.js'),
+  },
+  {
+    id: 'trace', group: 'arm', name: 'Trace the Path', gameType: 'movement-trace-path', level: 2, camera: 'hand', needs: ['hand'],
+    desc: 'Follow a curved path slowly and steadily.',
+    steps: ['Point with one finger.', 'Start on the green circle.', 'Follow the path to the flag, staying inside it.'],
+    options: [{ key: 'input', label: 'Control', choices: [['camera', 'Hand (camera)'], ['touch', 'Touch or mouse']], value: 'camera' }, ROUNDS],
+    best: ACC, load: () => import('./trace.js'),
+  },
+  {
+    id: 'balance', group: 'balance', name: 'Lean & Catch', gameType: 'balance-weight-shift', level: 1, camera: 'pose', needs: ['lsh', 'rsh', 'lhip', 'rhip'],
+    desc: 'Lean left and right to catch falling fruit.',
+    steps: ['Face the camera so your shoulders and hips are visible.', 'Lean your body left or right. Do not step.', 'Move the basket under the fruit.'],
+    options: [{ key: 'posture', label: 'Position', choices: [['seated', 'Seated'], ['standing', 'Standing (therapist beside)']], value: 'seated' }, SPEED, DURATION],
+    best: { key: 'leanSymmetry', label: 'Left/right balance', unit: '%', better: 'high' }, load: () => import('./balance.js'),
+  },
+  {
+    id: 'find', group: 'mind', name: 'Find the Colour', gameType: 'cognitive-find', level: 1,
+    desc: 'Touch every ball of the named colour.',
+    steps: ['Look at the colour named at the top.', 'Touch every ball of that colour.', 'Leave the other balls.'],
+    options: [COUNT, SIZE, ROUNDS], best: ACC, load: () => import('./find.js'),
+  },
+  {
+    id: 'alternate', group: 'mind', name: 'Alternate Colours', gameType: 'cognitive-alternate', level: 2,
+    desc: 'Never touch the same colour twice in a row.',
+    steps: ['Touch any ball to begin.', 'Next, touch a different colour.', 'Keep changing until all the balls are gone.'],
+    options: [COUNT, SIZE, ROUNDS], best: ACC, load: () => import('./alternate.js'),
+  },
+  {
+    id: 'sort', group: 'mind', name: 'Basket Sorting', gameType: 'cognitive-sort', level: 7,
+    desc: 'Put each ball in the matching basket.',
+    steps: ['Drag a ball to the basket of the same colour.', 'Or touch the ball, then touch the basket.'],
+    options: [COUNT, SIZE], best: ACC, load: () => import('./sort.js'),
+  },
+  {
+    id: 'pattern', group: 'mind', name: 'Pattern Repeat', gameType: 'cognitive-level-8', level: 8,
+    desc: 'Watch the pattern, then repeat it.',
+    steps: ['Watch the pads light up.', 'Touch them in the same order.', 'Each round adds one more.'],
+    options: [SPEED], best: { key: 'sequenceLength', label: 'Longest pattern', unit: ' steps', better: 'high' }, load: () => import('./pattern.js'),
+  },
+  {
+    id: 'tasks', group: 'daily', name: 'Daily Tasks', gameType: 'cognitive-task-sequence', level: 1,
+    desc: 'Choose the next step of an everyday task.',
+    steps: ['Read or listen to the question.', 'Touch the picture of the next step.', 'If it is not right, you get a hint.'],
+    options: [{ key: 'task', label: 'Task', choices: [['make_tea', 'Make tea'], ['brush_teeth', 'Brush teeth'], ['go_out', 'Get ready to go out']], value: 'make_tea' }],
+    best: ACC, load: () => import('./tasks.js'),
+  },
+];
+
+export const gameById = id => GAMES.find(g => g.id === id) || null;
+export const gameByType = t => GAMES.find(g => g.gameType === t) || null;
+
+/** Extra measurements, in display order. */
+export const FIELDS = {
+  reactionTime: ['Time to target', v => (v / 1000).toFixed(2) + ' s'],
+  reachMax: ['Furthest reach', v => v + ' shoulder widths'],
+  reachMaxLeft: ['Furthest reach, left', v => v + ' shoulder widths'],
+  reachMaxRight: ['Furthest reach, right', v => v + ' shoulder widths'],
+  elbowAtTouch: ['Elbow angle at touch', v => v + '°'],
+  peakAngle: ['Highest raise', v => v + '°'],
+  meanPeakAngle: ['Average raise', v => v + '°'],
+  repTime: ['Time per raise', v => v + ' s'],
+  trunkLeanMax: ['Largest body lean', v => v + '°'],
+  avgSyncDelay: ['Hand timing gap', v => v + ' ms'],
+  deviationPct: ['Distance from path', v => v + '% of screen height'],
+  deviationPalm: ['Distance from path', v => v + ' palm lengths'],
+  jitterPerSec: ['Path jitter', v => v + ' per s'],
+  outOfBoundsTime: ['Time outside path', v => v + ' s'],
+  leanLeft: ['Lean range, left', v => v + '°'],
+  leanRight: ['Lean range, right', v => v + '°'],
+  leanSymmetry: ['Left/right balance', v => v + '%'],
+  sway: ['Quiet sway', v => v + '% of shoulder width'],
+  sequenceLength: ['Longest pattern', v => v + ' steps'],
+  promptsNeeded: ['Hints needed', v => String(v)],
+  hitsLeft: ['Touches, left hand', v => String(v)],
+  hitsRight: ['Touches, right hand', v => String(v)],
+  otherHandTouches: ['Touches with other hand', v => String(v)],
+  handUsed: ['Hand used', v => v],
+  side: ['Side', v => v],
+  posture: ['Position', v => v],
+  inputMode: ['Control', v => v],
+  trackingPct: ['Time tracked', v => v + '%'],
+  pain: ['Pain (0-10)', v => String(v)],
+  fatigue: ['Tiredness (0-10)', v => String(v)],
+};

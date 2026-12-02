@@ -1,0 +1,81 @@
+/** Session history logic: labels, automatic difficulty, personal best. No DOM. */
+import { gameByType } from '../games/registry.js';
+
+export const DIFFICULTIES = ['easy', 'medium', 'hard'];
+const LEGACY = {
+  'cognitive-level': 'Colour levels', therapy: 'Colour levels',
+  'movement-reach-pop': 'Reach & Pop', 'movement-trace-path': 'Trace the Path',
+  'movement-bilateral-catch': 'Bilateral Bubble Catch', 'balance-weight-shift': 'Weight-Shift Catcher',
+  'cognitive-level-8': 'Pattern Repeat', 'cognitive-task-sequence': 'Daily Tasks',
+};
+const isOld = s => !(s.schemaVersion >= 2);
+
+/**
+ * Groups sessions that may be compared. Sessions saved before version 2 used
+ * different measurements, and mouse and camera tracing differ, so each is kept apart.
+ */
+export function sessionKey(s) {
+  const type = s.gameType || 'therapy';
+  if (isOld(s)) return 'old:' + type + (type === 'therapy' || type === 'cognitive-level' ? ':' + s.level : '');
+  return type + (s.inputMode === 'touch' ? ':touch' : '') + (s.posture ? ':' + s.posture : '') + (s.taskId ? ':' + s.taskId : '')
+    + (s.side && s.side !== 'both' ? ':' + s.side : '');
+}
+export function sessionLabel(s) {
+  const type = s.gameType || 'therapy';
+  if (isOld(s)) {
+    const name = LEGACY[type] || type;
+    return name + (name === 'Colour levels' ? ` ${s.level ?? ''}` : '') + ' (old version)';
+  }
+  const g = gameByType(type);
+  const note = s.inputMode === 'touch' ? 'touch' : s.posture || s.taskName || (s.side && s.side !== 'both' ? s.side : '');
+  return (g ? g.name : type) + (note ? ` (${note})` : '');
+}
+export function headline(s) {
+  const g = !isOld(s) && gameByType(s.gameType);
+  return g ? g.best : { key: 'accuracy', label: 'Accuracy', unit: '%', better: 'high' };
+}
+export const counted = s => s.completed !== false;
+
+/** Next difficulty for one game from that patient's own sessions (oldest first). */
+export function autoDifficulty(sessions) {
+  const rec = sessions.filter(s => !isOld(s) && DIFFICULTIES.includes(s.difficulty));
+  if (!rec.length) return 'easy';
+  const last = rec[rec.length - 1], i = DIFFICULTIES.indexOf(last.difficulty);
+  if (last.endReason === 'too-hard' || last.endReason === 'pain') return DIFFICULTIES[Math.max(0, i - 1)];
+  const same = rec.filter(s => counted(s) && s.accuracy != null);
+  const recent = same.slice(-2);
+  if (counted(last) && last.accuracy != null && last.accuracy < 50) return DIFFICULTIES[Math.max(0, i - 1)];
+  if (recent.length === 2 && recent.every(s => s.difficulty === last.difficulty && s.accuracy >= 85)) {
+    return DIFFICULTIES[Math.min(2, i + 1)];
+  }
+  return last.difficulty;
+}
+
+/** Compares a finished session with earlier ones of the same kind and difficulty. */
+export function personalBest(session, earlier) {
+  const b = headline(session), v = session[b.key];
+  if (!counted(session) || v == null) return null;
+  const past = earlier
+    .filter(s => s.id !== session.id && counted(s) && sessionKey(s) === sessionKey(session)
+      && s.difficulty === session.difficulty && (s.side ?? null) === (session.side ?? null))
+    .map(s => s[b.key]).filter(x => x != null);
+  if (!past.length) return { first: true, label: b.label, value: v, unit: b.unit };
+  const best = b.better === 'high' ? Math.max(...past) : Math.min(...past);
+  return { first: false, isBest: b.better === 'high' ? v > best : v < best, previous: best, label: b.label, value: v, unit: b.unit };
+}
+
+/** De-identified CSV: patient code only. No name, notes or diagnosis. */
+export function sessionsToCsv(sessions, patients) {
+  const code = new Map(patients.map(p => [p.id, p.code]));
+  const skip = new Set(['id', 'patientId', 'patientName', 'notes', 'wrongLog', 'date', 'schemaVersion']);
+  const rest = [...new Set(sessions.flatMap(s => Object.keys(s)))].filter(k => !skip.has(k));
+  const head = ['patientCode', 'date', 'schemaVersion', ...rest];
+  const cell = v => {
+    if (v == null) return '';
+    let t = typeof v === 'object' ? JSON.stringify(v) : String(v);
+    if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  const rows = sessions.map(s => [code.get(s.patientId) || 'unknown', s.date, s.schemaVersion ?? 1, ...rest.map(k => s[k])]);
+  return [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+}

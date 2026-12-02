@@ -1,53 +1,76 @@
 /**
  * CogniCare - storage.js
- * All LocalStorage read/write operations
+ * All localStorage reads and writes.
  */
+
+export const SCHEMA_VERSION = 2;
 
 export const Storage = (() => {
   const KEYS = {
     patients: 'cognicare_patients',
     sessions: 'cognicare_sessions',
     settings: 'cognicare_settings',
-    theme:    'cognicare_theme',
+    theme: 'cognicare_theme',
+    active: 'cognicare_active_patient',
+    nextCode: 'cognicare_next_code',
   };
 
+  function read(key, fallback) {
+    const raw = localStorage.getItem(key);
+    if (raw == null) return fallback;
+    try { return JSON.parse(raw) ?? fallback; }
+    catch {
+      // Keep damaged data aside instead of letting the next save overwrite it.
+      localStorage.setItem(key + '_damaged_' + Date.now(), raw);
+      localStorage.removeItem(key);
+      return fallback;
+    }
+  }
+  const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
   /* ---- Patients ---- */
+  function nextCode() {
+    const list = read(KEYS.patients, []);
+    const highest = Math.max(0, ...list.map(p => parseInt((p.code || '').slice(1), 10) || 0));
+    const n = Math.max(read(KEYS.nextCode, 1), highest + 1);
+    write(KEYS.nextCode, n + 1);
+    return 'P' + String(n).padStart(2, '0');
+  }
   function getPatients() {
-    try { return JSON.parse(localStorage.getItem(KEYS.patients)) || []; }
-    catch { return []; }
+    const list = read(KEYS.patients, []);
+    if (list.some(p => !p.code)) {
+      for (const p of list) {
+        if (!p.code) { p.code = nextCode(); write(KEYS.patients, list); }
+      }
+    }
+    return list;
   }
-  function savePatients(list) {
-    localStorage.setItem(KEYS.patients, JSON.stringify(list));
-  }
+  const savePatients = list => write(KEYS.patients, list);
   function addPatient(patient) {
     const list = getPatients();
     patient.id = patient.id || generateId();
+    patient.code = nextCode();
     patient.createdAt = new Date().toISOString();
     list.push(patient);
     savePatients(list);
     return patient;
   }
   function updatePatient(id, updates) {
-    const list = getPatients().map(p => p.id === id ? { ...p, ...updates, id } : p);
-    savePatients(list);
+    savePatients(getPatients().map(p => p.id === id ? { ...p, ...updates, id, code: p.code } : p));
   }
   function deletePatient(id) {
     savePatients(getPatients().filter(p => p.id !== id));
-    // also remove sessions for this patient
     saveSessions(getSessions().filter(s => s.patientId !== id));
+    if (read(KEYS.active, null) === id) localStorage.removeItem(KEYS.active);
   }
-  function getPatientById(id) {
-    return getPatients().find(p => p.id === id) || null;
-  }
+  const getPatientById = id => getPatients().find(p => p.id === id) || null;
+
+  const getActivePatient = () => getPatientById(read(KEYS.active, null));
+  const setActivePatient = id => id ? write(KEYS.active, id) : localStorage.removeItem(KEYS.active);
 
   /* ---- Sessions ---- */
-  function getSessions() {
-    try { return JSON.parse(localStorage.getItem(KEYS.sessions)) || []; }
-    catch { return []; }
-  }
-  function saveSessions(list) {
-    localStorage.setItem(KEYS.sessions, JSON.stringify(list));
-  }
+  const getSessions = () => read(KEYS.sessions, []);
+  const saveSessions = list => write(KEYS.sessions, list);
   function addSession(session) {
     const list = getSessions();
     session.id = generateId();
@@ -56,77 +79,76 @@ export const Storage = (() => {
     saveSessions(list);
     return session;
   }
-  function clearSessions() {
-    saveSessions([]);
+  function updateSession(id, updates) {
+    saveSessions(getSessions().map(s => s.id === id ? { ...s, ...updates, id } : s));
   }
-  function getSessionsForPatient(patientId) {
-    return getSessions().filter(s => s.patientId === patientId);
-  }
+  const clearSessions = () => saveSessions([]);
+  const getSessionsForPatient = id => getSessions().filter(s => s.patientId === id);
 
-  function endSession(sessionData) {
-    // Make sure we have the required fields in the session, backward compatible
-    const session = {
-      patientId: sessionData.patientId,
-      gameType: sessionData.gameType || 'therapy',
-      level: sessionData.level,
-      accuracy: sessionData.accuracy,
-      correct: sessionData.correct,
-      wrong: sessionData.wrong,
-      wrongLog: sessionData.wrongLog || [],
-      ...(sessionData.extra || {})
-    };
-    return addSession(session);
+  function endSession(d) {
+    return addSession({
+      patientId: d.patientId,
+      gameType: d.gameType || 'therapy',
+      level: d.level,
+      accuracy: d.accuracy,
+      correct: d.correct,
+      wrong: d.wrong,
+      wrongLog: d.wrongLog || [],
+      ...(d.extra || {}),
+    });
   }
 
   /* ---- Settings ---- */
   const DEFAULTS = {
-    ballCount: 10,
-    ballSize: 'medium',
-    difficulty: 'medium',
-    enableTimer: false,
-    timerDuration: 5,
     enableSound: true,
     enableVoice: true,
     volume: 70,
     darkMode: false,
-    theme: 'default',
     highContrast: false,
     fontSize: 16,
-    largeTouchTargets: true,
-    keyboardNav: true,
-    movementTargetCount: 5,
-    movementTargetSize: 'medium',
-    movementSpeed: 2000,
-    movementDuration: 3,
-    traceTolerance: 40,
-    affectedSide: 'none',
+    showShapes: true,
+    askComfort: true,
+    researchMode: false,
   };
-  function getSettings() {
+  const getSettings = () => ({ ...DEFAULTS, ...read(KEYS.settings, {}) });
+  const saveSettings = s => write(KEYS.settings, s);
+  function resetSettings() { write(KEYS.settings, DEFAULTS); return { ...DEFAULTS }; }
+
+  /* ---- Backup ---- */
+  function exportAll() {
+    return {
+      app: 'CogniCare', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(),
+      patients: getPatients(), sessions: getSessions(), settings: getSettings(),
+    };
+  }
+  /** Replaces all data. Throws, changing nothing, if the file is not a valid backup. */
+  function importAll(data) {
+    const ok = data && data.app === 'CogniCare' && Array.isArray(data.patients) && Array.isArray(data.sessions)
+      && data.patients.every(p => p && typeof p.id === 'string' && typeof p.name === 'string')
+      && data.sessions.every(s => s && typeof s.patientId === 'string');
+    if (!ok) throw new Error('This is not a CogniCare backup file.');
+    const before = [KEYS.patients, KEYS.sessions, KEYS.settings].map(k => [k, localStorage.getItem(k)]);
     try {
-      const saved = JSON.parse(localStorage.getItem(KEYS.settings)) || {};
-      return { ...DEFAULTS, ...saved };
-    } catch { return { ...DEFAULTS }; }
-  }
-  function saveSettings(settings) {
-    localStorage.setItem(KEYS.settings, JSON.stringify(settings));
-  }
-  function resetSettings() {
-    localStorage.setItem(KEYS.settings, JSON.stringify(DEFAULTS));
-    return { ...DEFAULTS };
+      savePatients(data.patients);
+      saveSessions(data.sessions);
+      if (data.settings) saveSettings({ ...DEFAULTS, ...data.settings });
+    } catch (e) {
+      before.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+      throw e;
+    }
+    localStorage.removeItem(KEYS.active);
   }
 
-  /* ---- Helpers ---- */
   function generateId() {
-    return 'CC' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substr(2,4).toUpperCase();
+    return 'CC' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
   }
-  function clearAll() {
-    Object.values(KEYS).forEach(k => localStorage.removeItem(k));
-  }
+  const clearAll = () => Object.values(KEYS).forEach(k => localStorage.removeItem(k));
 
   return {
     getPatients, savePatients, addPatient, updatePatient, deletePatient, getPatientById,
-    getSessions, addSession, endSession, clearSessions, getSessionsForPatient,
+    getActivePatient, setActivePatient,
+    getSessions, addSession, updateSession, endSession, clearSessions, getSessionsForPatient,
     getSettings, saveSettings, resetSettings,
-    clearAll, generateId,
+    exportAll, importAll, clearAll, generateId,
   };
 })();
