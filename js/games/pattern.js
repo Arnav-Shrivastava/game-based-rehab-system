@@ -15,7 +15,7 @@ export function create(ctx) {
   const pick = () => keys[Math.floor(Math.random() * keys.length)];
 
   function build() {
-    ctx.layer.replaceChildren(h('div', { class: 'pads' }, keys.map(k => pads[k] = h('button', {
+    ctx.layer.replaceChildren(h('div', { class: 'pads', style: { gridTemplateColumns: `repeat(${keys.length === 3 ? 3 : 2}, 1fr)` } }, keys.map(k => pads[k] = h('button', {
       class: 'pad', 'aria-label': COLOURS[k].name, style: { background: COLOURS[k].hex }, onclick: () => tap(k),
     }, ctx.settings.showShapes ? COLOURS[k].shape : ''))));
   }

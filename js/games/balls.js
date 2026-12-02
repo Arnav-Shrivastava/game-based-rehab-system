@@ -3,7 +3,7 @@ import { h } from '../dom.js';
 
 /** Every colour also has its own shape, so colour is never the only clue. */
 export const COLOURS = {
-  red: { name: 'red', hex: '#c8352b', shape: '●' },
+  red: { name: 'red', hex: '#c8352b', shape: '⬤' },
   green: { name: 'green', hex: '#1e7f4d', shape: '▲' },
   blue: { name: 'blue', hex: '#2667c9', shape: '■' },
   yellow: { name: 'yellow', hex: '#f2c230', shape: '★' },

@@ -1,0 +1,56 @@
+import { Storage } from '../storage.js';
+import { UI } from '../ui.js';
+import { h, fill, $ } from '../dom.js';
+import { icon } from '../icons.js';
+import { mountShell } from '../shell.js';
+import { GROUPS, GAMES } from '../games/registry.js';
+import { sessionLabel, headline, counted } from '../core/progress.js';
+import { setPlan } from './plan.js';
+
+let plan = [];
+
+function lastResult(sessions, game) {
+  const s = sessions.filter(x => x.schemaVersion >= 2 && x.gameType === game.gameType && counted(x)).pop();
+  if (!s) return 'Not played yet';
+  const b = headline(s), v = s[b.key];
+  return v == null ? 'Last: no data' : `Last: ${v}${b.unit}`;
+}
+
+function render() {
+  const p = Storage.getActivePatient();
+  const mine = p ? Storage.getSessionsForPatient(p.id) : [];
+  const recent = Storage.getSessions().slice(-6).reverse();
+  fill($('main'),
+    h('section', { class: 'hello' },
+      h('div', {},
+        h('h1', {}, p ? `Session for ${UI.patientName(p)}` : 'Who is playing today?'),
+        h('p', { class: 'muted' }, p ? 'Choose the games for this session, in order.' : 'Choose a patient, then choose the games.')),
+      h('a', { href: 'patient.html', class: p ? 'btn' : 'btn btn-primary btn-big' }, icon('people'), p ? 'Change patient' : 'Choose a patient')),
+    GROUPS.map(g => h('section', { class: 'group' },
+      h('h2', {}, icon(g.icon, 26), g.name, h('small', {}, g.desc)),
+      h('div', { class: 'cards' }, GAMES.filter(x => x.group === g.id).map(game => {
+        const at = plan.indexOf(game.id);
+        return h('button', {
+          class: 'card' + (at >= 0 ? ' on' : ''), 'aria-pressed': at >= 0 ? 'true' : 'false',
+          onclick: () => { at >= 0 ? plan.splice(at, 1) : plan.push(game.id); render(); },
+        },
+          h('span', { class: 'card-top' }, h('strong', {}, game.name), at >= 0 && h('b', { class: 'order' }, at + 1)),
+          h('span', { class: 'card-desc' }, game.desc),
+          h('span', { class: 'card-foot' }, game.camera ? [icon('camera', 16), game.id === 'trace' ? 'Camera or touch' : 'Camera'] : [icon('hand', 16), 'Touch'],
+            p && h('em', {}, lastResult(mine, game))));
+      })))),
+    h('section', { class: 'group' }, h('h2', {}, 'Recent sessions'),
+      recent.length
+        ? h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+          h('thead', {}, h('tr', {}, ['When', 'Patient', 'Game', 'Accuracy', 'Finished'].map(t => h('th', { scope: 'col' }, t)))),
+          h('tbody', {}, recent.map(s => h('tr', {}, h('td', {}, UI.formatDate(s.date)), h('td', {}, UI.patientName(Storage.getPatientById(s.patientId))),
+            h('td', {}, sessionLabel(s)), h('td', {}, s.accuracy == null ? 'No data' : s.accuracy + '%'), h('td', {}, counted(s) ? 'Yes' : 'Stopped early'))))))
+        : h('p', { class: 'muted' }, 'No sessions yet.')),
+    h('div', { class: 'start-bar' },
+      h('span', {}, !p ? 'Choose a patient first.' : plan.length ? `${plan.length} game${plan.length > 1 ? 's' : ''} chosen` : 'Choose at least one game.'),
+      h('button', { class: 'btn btn-primary btn-big', disabled: !p || !plan.length, onclick: () => { setPlan(plan); location.href = 'play.html?game=' + plan[0]; } },
+        icon('play'), 'Start session')));
+}
+
+mountShell('index.html');
+render();

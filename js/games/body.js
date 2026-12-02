@@ -18,7 +18,7 @@ export function handPoint(pose, side) {
  * maxReach is in shoulder widths; the person's left is on the left of the mirrored screen.
  */
 export function reachableSpot(ctx, side, maxReach, r) {
-  const { w, h } = ctx.size, p = ctx.sample?.pose, v = ctx.view, m = r + 12, top = m + 70;
+  const { w, h } = ctx.size, p = ctx.sample?.pose, v = ctx.view, m = r + 12, top = r + 140; // below the instruction banner
   const inside = q => ({ x: Math.min(w - m, Math.max(m, q.x)), y: Math.min(h - m, Math.max(top, q.y)) });
   const out = side === 'left' ? -1 : 1;
   if (!seen(p, 'lsh', 'rsh')) {

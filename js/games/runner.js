@@ -90,6 +90,7 @@ export class Runner {
   overlay(...children) {
     const o = $('overlay');
     o.hidden = !children.length;
+    $('layer').inert = !o.hidden; // nothing behind a message can be pressed
     fill(o, children);
   }
 
@@ -156,7 +157,8 @@ export class Runner {
       /** Collects read(sample) until `seconds` of valid samples exist. */
       hold: (text, seconds, read) => {
         this.phase = 'calibrate';
-        this.say(text);
+        this.say('', false);
+        UI.speak(text);
         const bar = h('i');
         this.overlay(h('div', { class: 'panel panel-low' }, h('p', { class: 'cue' }, text), h('div', { class: 'bar' }, bar)));
         return this.wait(done => {
@@ -313,6 +315,7 @@ export class Runner {
     const seconds = this.clock.now / 1000;
     const r = game.result();
     game.end?.();
+    $('layer').replaceChildren();
     this.current = null;
     this.tracker?.stop();
     $('cam').hidden = true;

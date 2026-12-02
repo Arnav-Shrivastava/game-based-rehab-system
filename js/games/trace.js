@@ -33,7 +33,9 @@ export function create(ctx) {
   function closeRound(now, ok) {
     const s = meter.summary();
     done.push(s);
-    if (s.accuracy != null) starts.push(meter.firstContact - roundStart);
+    // A hand already resting on the start gives no reaction time.
+    const start = meter.firstContact - roundStart;
+    if (s.accuracy != null && start > 100) starts.push(start);
     if (ok) {
       finished++;
       ctx.sounds.correct();

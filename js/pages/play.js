@@ -1,0 +1,85 @@
+import { Storage } from '../storage.js';
+import { UI } from '../ui.js';
+import { h, fill, $ } from '../dom.js';
+import { icon } from '../icons.js';
+import { mountShell } from '../shell.js';
+import { gameById } from '../games/registry.js';
+import { Runner } from '../games/runner.js';
+import { autoDifficulty, DIFFICULTIES } from '../core/progress.js';
+import { nextInPlan, clearPlan } from './plan.js';
+
+const game = gameById(new URLSearchParams(location.search).get('game'));
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+function choiceRow(label, choices, value, onpick) {
+  const box = h('div', { class: 'choice-row', role: 'group', 'aria-label': label });
+  const draw = v => fill(box, choices.map(([val, text]) =>
+    h('button', { class: 'pick' + (val === v ? ' on' : ''), 'aria-pressed': String(val === v), onclick: () => { draw(val); onpick(val); } }, text)));
+  draw(value);
+  return h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), box);
+}
+
+function setup() {
+  const patient = Storage.getActivePatient();
+  if (!game || !patient) {
+    fill($('main'), h('div', { class: 'empty' }, h('h1', {}, game ? 'Choose a patient first' : 'Game not found'),
+      h('a', { class: 'btn btn-primary btn-big', href: game ? 'patient.html' : 'index.html' }, game ? 'Choose a patient' : 'Home')));
+    return;
+  }
+  const mine = Storage.getSessionsForPatient(patient.id).filter(s => s.gameType === game.gameType);
+  const auto = autoDifficulty(mine);
+  const saved = patient.gameOptions?.[game.id] || {};
+  const options = {};
+  for (const o of game.options) {
+    const weak = o.key === 'side' && ['left', 'right'].includes(patient.affectedSide) ? patient.affectedSide : o.value;
+    options[o.key] = o.choices.some(([v]) => v === saved[o.key]) ? saved[o.key] : weak;
+  }
+  let level = saved.level || 'auto';
+  const firstTime = !mine.some(s => s.schemaVersion >= 2 && s.completed !== false);
+  const practice = h('input', { type: 'checkbox', checked: firstTime });
+  const next = gameById(nextInPlan(game.id));
+  const note = h('p', { class: 'caution', hidden: true }, 'Standing: a therapist must stay beside the patient.');
+  const showNote = () => { note.hidden = options.posture !== 'standing'; };
+  showNote();
+
+  async function start() {
+    const btn = $('btn-start');
+    btn.disabled = true;
+    const gameOptions = { ...(patient.gameOptions || {}), [game.id]: { ...options, level } };
+    Storage.updatePatient(patient.id, { gameOptions });
+    try {
+      await Runner.open({
+        game, patient, options: { ...options }, difficulty: level === 'auto' ? auto : level,
+        practice: practice.checked, settings: Storage.getSettings(), next,
+        onExit: to => {
+          if (to === 'next' && next) location.href = 'play.html?game=' + next.id;
+          else if (to === 'home') { clearPlan(); location.href = 'index.html'; }
+          else setup();
+        },
+      });
+    } catch (e) {
+      console.error(e);
+      btn.disabled = false;
+      UI.showToast('The game could not be opened: ' + e.message, 'error');
+    }
+  }
+
+  fill($('main'),
+    h('a', { class: 'back', href: 'index.html' }, 'Back to games'),
+    h('div', { class: 'setup' },
+      h('section', { class: 'panel-flat' },
+        h('h1', {}, game.name), h('p', { class: 'lead' }, game.desc),
+        h('ol', { class: 'steps' }, game.steps.map(s => h('li', {}, s))),
+        h('button', { class: 'btn btn-quiet', onclick: () => UI.speak(game.steps.join(' ')) }, 'Read aloud')),
+      h('section', { class: 'panel-flat' },
+        h('h2', {}, `Settings for ${UI.patientName(patient)}`),
+        choiceRow('Difficulty', [['auto', `Automatic (${cap(auto)})`], ...DIFFICULTIES.map(d => [d, cap(d)])], level, v => { level = v; }),
+        game.options.map(o => choiceRow(o.label, o.choices, options[o.key], v => { options[o.key] = v; showNote(); })),
+        note,
+        h('label', { class: 'check' }, practice, 'Practise for 20 seconds first (not scored)'),
+        h('button', { id: 'btn-start', class: 'btn btn-primary btn-big wide', onclick: start }, icon('play'), 'Start'),
+        next && h('p', { class: 'muted' }, 'Next: ' + next.name))));
+}
+
+mountShell('play.html');
+setup();
