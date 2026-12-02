@@ -9,3 +9,5 @@
 | `twemoji/*.svg` | npm `@twemoji/svg` | 15.0.0 | CC-BY 4.0 (Twemoji contributors) |
 
 The only edit made is removing source-map comments.
+
+MediaPipe tries to send usage logs to Google. The Content-Security-Policy in every page blocks this; keep it when adding pages.
