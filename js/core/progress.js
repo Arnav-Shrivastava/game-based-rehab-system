@@ -64,7 +64,7 @@ export function personalBest(session, earlier) {
   return { first: false, isBest: b.better === 'high' ? v > best : v < best, previous: best, label: b.label, value: v, unit: b.unit };
 }
 
-const csvCell = v => {
+export const csvCell = v => {
   if (v == null) return '';
   let t = typeof v === 'object' ? JSON.stringify(v) : String(v);
   if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
