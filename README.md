@@ -11,12 +11,18 @@ Browser games for supervised arm, balance, memory and daily-task practice. A web
 | Arm and hand | Reach & Pop (either, left or right hand) | Furthest reach in shoulder widths, time to target, elbow angle, body lean |
 | | Arm Raise | Highest and average raise, time per raise, body lean |
 | | Two-Hand Catch (each bubble accepts only its own hand) | Timing gap between hands, time to target |
-| | Trace the Path (camera or touch) | Accuracy, distance from path, path jitter, time outside |
-| Balance | Lean & Catch (seated or standing) | Lean range left and right, left/right balance, quiet sway |
-| Memory and attention | Find the Colour, Alternate Colours, Basket Sorting, Pattern Repeat | Accuracy, time per choice, longest pattern |
-| Daily tasks | Make tea, Brush teeth, Get ready to go out | Right first time, hints needed |
+| | Shelf Picker (side-on camera) | Highest forward raise, fruit reached |
+| | Paddle (elbow bend to a beat) | In-time share, time per cycle, elbow range |
+| | Trace the Path (camera or touch) | Accuracy, distance from path, path jitter, time outside, speed |
+| Balance | Lean & Catch (seated or standing) | Lean range left and right, left/right balance, quiet sway, lean speed, recovery time |
+| | Rise & Grow (sit-to-stand, therapist beside) | Stands counted, time per stand |
+| Memory and attention | Find the Colour, Alternate Colours, Basket Sorting, Pattern Repeat | Accuracy, time per choice, longest pattern. Touch, or the hand held over the camera |
+| Daily tasks | Make tea, Brush teeth, Get ready to go out | Right first time, hints needed. Touch, or the hand held over the camera |
+| Assessments | Shoulder raise sideways, shoulder raise forward, elbow bend, five sit-to-stands | Best angle held (three holds per arm), steadiness, left/right balance; total sit-to-stand time |
 
 **Movement recording (research preview).** The three arm games with a camera (Reach & Pop, Arm Raise, Two-Hand Catch) also record body positions, never video, and work out range of motion, hand speed, smoothness (SPARC), speed peaks, path straightness, body movement while reaching, fatigue and left/right balance for every repetition, with a tracking-quality check. See `METRICS.md`. These are not yet validated against clinical instruments.
+
+**Clinical mode and plans.** Four movement games can run in Clinical mode (same targets, difficulty and length every time, so sessions compare). In the therapist view a plan lists the games for each patient with the arm, mode and an optional target, and "Start the plan" runs them. A therapist can also record their own scale scores (for example Fugl-Meyer, Berg). The app sets no normal ranges and interprets nothing. Details in `METRICS.md`.
 
 **Angle validation (research).** With Research mode on in Settings, `validate.html` collects paired readings (camera angle versus a goniometer or similar) from volunteers, and `node tools/analyse_agreement.mjs readings.csv` turns the exported CSV into an agreement report and Bland-Altman plots. No real data yet.
 
@@ -55,7 +61,7 @@ node --test "tests/*.test.mjs"
 Browser check with a simulated person (needs Chrome and Node 22; takes about two minutes):
 
 ```bash
-node tests/browser/run-e2e.mjs raise reach validate
+node tests/browser/run-e2e.mjs models raise reach clinical validate assess elbow shelf paddle sts rise plan cursor
 ```
 
 ## Structure
@@ -70,6 +76,8 @@ js/core/metrics.js      measurement formulas (tested)
 js/core/progress.js     personal best, automatic difficulty, CSV (tested)
 js/core/signal.js       smoothing, speed, SPARC (tested)    js/core/kinematics.js  repetition measures (tested)
 js/core/recorder.js     movement recording format (tested)  js/core/analyse.js     cuts a recording into repetitions
+js/core/holds.js        steady holds, sit-to-stand, hold-to-select (tested)   js/core/prescription.js  plans, targets, clinician scores (tested)
+js/core/random.js       seeded random numbers for Clinical mode (tested)
 js/traces.js            movement recordings in IndexedDB    METRICS.md             every measure defined, with limits
 js/config/tasks.js      daily tasks
 js/games/registry.js    the list of games, their options and measures

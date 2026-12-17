@@ -41,6 +41,28 @@ Frame rate, share of time the needed joints were visible, lowest lighting level,
 - Landmarks for hidden or blurred limbs can be wrong with high confidence.
 - The reach map and trends are descriptive. No normal ranges are built in.
 
+## Clinical mode
+Reach & Pop, Arm Raise, Two-Hand Catch and Lean & Catch have a **Clinical mode**: the same targets in the same order every session (a random generator seeded by game and arm, `js/core/random.js`), fixed difficulty (medium), fixed length (2 minutes or 6 raises) and no automatic difficulty. Clinical sessions are saved with `mode: 'clinical'` and are compared only with other clinical sessions of the same game and arm. The fixed settings are design choices, not clinical norms.
+
+## Assessments (fixed tests) and angle games
+Code: `js/games/angle-games.js`, `js/games/sts.js`, `js/core/holds.js`. All use the angle definitions of the validation study. **None has been validated on a person yet, and the side-on views are checked on a simulated person only.**
+- **Shoulder raise sideways (front view), shoulder raise forward (side-on view), elbow bend (front view).** Three holds per arm. A *hold* is recorded when the angle has stayed within 5 degrees for 1 s after rising at least 30 degrees (shoulder) or 25 (elbow) from rest (*design choices*). Saved: best angle (`romMax`), average of the holds (`romMean`), per arm, left/right balance, hold steadiness (`holdSd`, the average standard deviation of the angle during the hold). No accuracy score. If no hold is reached within 25 s of an attempt, that attempt is counted as timed out and the test moves on.
+- **Sit-to-stand, five repetitions.** The shoulder height above the seated position, in trunk lengths: a stand is counted when it passes 0.5 and a sit when it falls below 0.2 (*design choices*). Time runs from leaving the seat to the fifth stand. Saved: total time (`stsTime`), average per stand, and slowing (percent change from the first stand to the last, `stsSlowingPct`, needs 3 or more). A therapist must stand beside the patient; the chair, armrests and any support are not recorded by the app. Not a replacement for a timed stopwatch test.
+- **Shelf Picker** (forward shoulder, side-on), **Paddle** (elbow bend and straighten to a beat of 2.2 s times the speed factor; counts as in time when the angle is inside the target zone for 300 ms), **Rise & Grow** (sit-to-stand with a plant). Game versions of the above; they save the same angle and timing measures plus a score.
+- **Side-on view.** The shoulders overlap, so the distance check uses the shoulder-to-hip length (12-60% of the picture height) instead of the shoulder width.
+
+## Balance (Lean & Catch) added measures
+Lean speed away from upright per direction (90th percentile of the change over 250 ms windows, degrees per second), and **recovery time**: the average time from the furthest point of a lean that reached at least half the person's comfortable range back to within 20% of it. Descriptive; no norms.
+
+## Trace the Path: resting time
+Measuring starts when the pointer has moved more than half the tolerance from where it landed, so time resting on the start is not counted in the average distance from the path. Resting time is saved (`restSec`) with pointer speed (`speedPct`, percent of the drawing area's height per second). If the person never moves, accuracy is "No data".
+
+## Hand over the camera for the thinking games
+Find the Colour, Alternate Colours, Basket Sorting, Pattern Repeat and Daily Tasks have a **Control** option: touch (default) or the hand over the camera. The fingertip drives a ring on the screen and holding it on a button for 0.8, 1.2 (default) or 2 s presses it (`js/games/cursor.js`, `DwellSelector` in `js/core/holds.js`; the hold time is saved). After a press the hand must leave the target before it can press the same one again. Sessions are saved with `handInput: true` and are compared only with other camera sessions. Only the hand tip is recorded (no body recording, no reach measures). Run in a browser on a simulated hand for Find the Colour only; the other four use the same button press and are untested with a hand.
+
+## Plan, targets and clinician scores (therapist view)
+Code: `js/core/prescription.js`. A therapist picks games for a patient with the arm, mode (play or clinical) and an optional **target** in the game's headline measure. A target counts as reached when the latest finished session of that game (same arm, same mode) is at or past it, in the direction that is better for that measure. Without a target nothing is judged: the app has no built-in normal ranges. "Start the plan" opens the games in order with the prescribed arm and mode. Scores from the therapist's own scales (Fugl-Meyer, Berg, etc.) are stored with a date and shown in a table and trend; the app never interprets them. Both are saved on the patient and are in the backup file.
+
 ## Angle validation (research page and analysis script)
 Code: `js/core/validation.js`, `js/pages/validate.js` (page, Research mode only), `js/core/agreement.js`, `tools/analyse_agreement.mjs`. Tests: `tests/validation.test.mjs`, `tests/agreement.test.mjs`, `tests/analysis.test.mjs`. Protocol draft: `Docs/05_Ethics_Aster/` (outside the repo). **No real validation data exist yet**; every number in the tests is made up.
 
