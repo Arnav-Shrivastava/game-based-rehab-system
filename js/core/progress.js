@@ -64,18 +64,27 @@ export function personalBest(session, earlier) {
   return { first: false, isBest: b.better === 'high' ? v > best : v < best, previous: best, label: b.label, value: v, unit: b.unit };
 }
 
+const csvCell = v => {
+  if (v == null) return '';
+  let t = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+};
+
 /** De-identified CSV: patient code only. No name, notes or diagnosis. */
 export function sessionsToCsv(sessions, patients) {
   const code = new Map(patients.map(p => [p.id, p.code]));
   const skip = new Set(['id', 'patientId', 'patientName', 'notes', 'wrongLog', 'date', 'schemaVersion']);
   const rest = [...new Set(sessions.flatMap(s => Object.keys(s)))].filter(k => !skip.has(k));
   const head = ['patientCode', 'date', 'schemaVersion', ...rest];
-  const cell = v => {
-    if (v == null) return '';
-    let t = typeof v === 'object' ? JSON.stringify(v) : String(v);
-    if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
-    return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
-  };
   const rows = sessions.map(s => [code.get(s.patientId) || 'unknown', s.date, s.schemaVersion ?? 1, ...rest.map(k => s[k])]);
-  return [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+  return [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+}
+
+/** One row per repetition, with the patient code only. */
+export function repsToCsv(sessions, patients) {
+  const code = new Map(patients.map(p => [p.id, p.code]));
+  const rows = sessions.flatMap(s => (s.reps || []).map((r, i) => ({ patientCode: code.get(s.patientId) || 'unknown', date: s.date, game: sessionLabel(s), difficulty: s.difficulty, rep: i + 1, ...r })));
+  const head = [...new Set(rows.flatMap(r => Object.keys(r)))];
+  return [head, ...rows.map(r => head.map(k => r[k]))].map(r => r.map(csvCell).join(',')).join('\r\n');
 }

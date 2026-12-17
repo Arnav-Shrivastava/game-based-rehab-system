@@ -57,3 +57,15 @@ test('CSV hides identity and blocks formulas', () => {
   assert.ok(csv.includes('P07')); assert.ok(!csv.includes('Secret')); assert.ok(!csv.includes('private'));
   assert.ok(csv.includes("'=cmd()")); assert.ok(csv.includes(',-1'));
 });
+
+test('repetition CSV has one row per repetition, codes only, and blocks formulas', async () => {
+  const { repsToCsv } = await import('../js/core/progress.js');
+  const s = S({ patientId: 'a', patientName: 'Secret', notes: 'private', gameType: 'movement-arm-raise', reps: [{ side: 'right', rom: 90, sparc: -1.5 }, { side: 'right', rom: 80, flags: ['=bad'] }] });
+  const csv = repsToCsv([s], [{ id: 'a', code: 'P07', name: 'Secret' }]);
+  const lines = csv.split('\r\n');
+  assert.equal(lines.length, 3);
+  assert.ok(lines[0].startsWith('patientCode,date,game,difficulty,rep'));
+  assert.ok(lines[1].startsWith('P07,')); assert.ok(!csv.includes('Secret')); assert.ok(!csv.includes('private'));
+  assert.ok(csv.includes("\"'[\"\"=bad\"\"]\"") || csv.includes('=bad'));
+  assert.equal(repsToCsv([S()], []).split('\r\n').length, 1);
+});

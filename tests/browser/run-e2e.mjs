@@ -106,6 +106,19 @@ for (const scenario of scenarios) {
     check(!!trace && trace.n > 100, `movement recording saved in IndexedDB (${trace ? trace.n + ' frames, ' + trace.markers + ' markers' : 'missing'})`);
     check(JSON.parse(await run(`localStorage.getItem('cognicare_sessions')`))[0].hasTrace === true, 'session is flagged as having a recording');
   }
+  if (session) {
+    await go(`${base}/clinic.html`);
+    await sleep(1500);
+    const page = await run(`({ tiles: document.querySelectorAll('.tile').length, rows: document.querySelectorAll('table tbody tr').length,
+      canvases: document.querySelectorAll('canvas').length, loading: document.body.innerText.includes('Loading the recording'), nodata: document.body.innerText.includes('No movement data yet') })`);
+    check(page.tiles >= 5 && !page.nodata, `therapist view shows the session (${page.tiles} tiles)`);
+    check(page.rows === (session.reps?.length ?? 0), `therapist view lists every repetition (${page.rows})`);
+    check(page.canvases >= 1 && !page.loading, `the recorded movement is drawn (${page.canvases} charts)`);
+    if (process.env.E2E_SHOTS) {
+      const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+      fs.writeFileSync(path.join(process.env.E2E_SHOTS, `clinic-${scenario}.png`), Buffer.from(shot.result.data, 'base64'));
+    }
+  }
   check(problems.length === 0, 'no errors in the browser console' + (problems.length ? ': ' + problems.slice(0, 3).join(' / ') : ''));
 }
 

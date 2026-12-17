@@ -183,3 +183,30 @@ export function sessionQuality(frames, { needs = [], brightnessMin = null, width
   if (distancePct != null && (distancePct < 8 || distancePct > 40)) issues.push(distancePct < 8 ? 'too far from the camera' : 'too close to the camera');
   return { ok: issues.length === 0, issues, fps: round(fps, 0), visiblePct, tiltDeg, distancePct, brightness: round(brightnessMin, 0) };
 }
+
+/**
+ * Smoothed angle and hand-speed curves for the movement viewer, on one even time grid (seconds).
+ * Gaps in tracking stay empty (null) instead of being drawn as straight lines.
+ */
+export function viewSeries(frames, side, view = 'front') {
+  const c = SIDE[side], n = frames.length;
+  if (n < 8) return { t: [], angle: [], speed: [] };
+  const ts = frames.map(f => f.t), T0 = ts[0], T1 = ts[n - 1], len = Math.floor((T1 - T0) * HZ / 1000) + 1;
+  const sc = median(frames.map(f => bodyScale(f.pose, view)).filter(x => x)) || 1;
+  const onGrid = vs => {
+    const raw = resample(ts, vs, HZ), filled = resample(ts, vs, HZ, 1e9), off = Math.round((raw.t0 - T0) * HZ / 1000), out = new Array(len).fill(null);
+    if (filled.v.length < 4) return out;
+    const sm = lowpass(filled.v, HZ, CUT);
+    for (let i = 0; i < sm.length; i++) if (off + i < len && raw.v[i] != null) out[off + i] = sm[i];
+    return out;
+  };
+  const angle = onGrid(series(frames, p => ok(p, c + 'sh', c + 'el', c + 'hip') ? shoulderAngle(p[c + 'sh'], p[c + 'el'], p[c + 'hip']) : null));
+  const x = onGrid(series(frames, p => ok(p, c + 'sh', c + 'wr') ? (p[c + 'wr'].x - p[c + 'sh'].x) / sc : null));
+  const y = onGrid(series(frames, p => ok(p, c + 'sh', c + 'wr') ? (p[c + 'wr'].y - p[c + 'sh'].y) / sc : null));
+  const fx = x.map(v => v ?? 0), fy = y.map(v => v ?? 0), sp = speedOf(fx, fy, HZ);
+  return {
+    t: Array.from({ length: len }, (_, i) => round((T0 + i * 1000 / HZ) / 1000, 2)),
+    angle: angle.map(v => v == null ? null : round(v, 1)),
+    speed: sp.map((v, i) => x[i] == null || y[i] == null ? null : round(v, 2)),
+  };
+}

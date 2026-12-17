@@ -115,3 +115,12 @@ test('session quality names the problem', () => {
   assert.ok(k.sessionQuality(frames(30), { width: 640 * 4 }).issues.some(i => /far/.test(i)));
   assert.equal(k.sessionQuality([], {}).ok, false);
 });
+
+test('viewer curves: angle and speed on one grid, gaps left empty', () => {
+  const frames = clip(1.2, u => 90 * mj(u)).map((f, i) => i >= 14 && i <= 22 ? { ...f, pose: body(0, { vis: 0.1 }) } : f);
+  const v = k.viewSeries(frames, 'right');
+  assert.equal(v.t.length, v.angle.length); assert.equal(v.t.length, v.speed.length);
+  assert.ok(Math.max(...v.angle.filter(x => x != null)) > 80);
+  assert.ok(v.angle.some(x => x == null), 'the hidden stretch stays empty');
+  assert.deepEqual(k.viewSeries([], 'right'), { t: [], angle: [], speed: [] });
+});

@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 
 const LINKS = [
   ['index.html', 'home', 'Home'], ['patient.html', 'people', 'Patients'],
-  ['reports.html', 'chart', 'Progress'], ['settings.html', 'gear', 'Settings'],
+  ['reports.html', 'chart', 'Progress'], ['clinic.html', 'task', 'Therapist view'], ['settings.html', 'gear', 'Settings'],
 ];
 
 export function mountShell(page) {

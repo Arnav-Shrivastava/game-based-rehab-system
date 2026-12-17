@@ -16,14 +16,17 @@ Browser games for supervised arm, balance, memory and daily-task practice. A web
 | Memory and attention | Find the Colour, Alternate Colours, Basket Sorting, Pattern Repeat | Accuracy, time per choice, longest pattern |
 | Daily tasks | Make tea, Brush teeth, Get ready to go out | Right first time, hints needed |
 
+**Movement recording (research preview).** The three arm games with a camera (Reach & Pop, Arm Raise, Two-Hand Catch) also record body positions, never video, and work out range of motion, hand speed, smoothness (SPARC), speed peaks, path straightness, body movement while reaching, fatigue and left/right balance for every repetition, with a tracking-quality check. See `METRICS.md`. These are not yet validated against clinical instruments.
+
 Easy, medium and hard, or automatic. Optional practice round. Pause and stop at any time, with the reason saved. Optional pain and tiredness questions. Personal best. Arm Raise and Lean & Catch start by measuring the person's own comfortable range.
 
 ## For therapists
 
 1. **Patients**: add a patient. Each gets a code (P01, P02, ...).
 2. **Home**: choose the games in order and press **Start session**. Each game remembers the patient's settings.
-3. **Progress**: one patient and one game at a time. Print, or export all sessions as CSV (codes, no names; free-text notes are left out).
-4. **Settings**: save a backup regularly. Data lives in this browser, unencrypted, and is lost if browser data is cleared.
+3. **Therapist view**: the movement measures per session, trends, a graph of the recorded movement, a reach map and a table of every repetition. Print or export as CSV.
+4. **Progress**: one patient and one game at a time. Print, or export all sessions as CSV (codes, no names; free-text notes are left out).
+5. **Settings**: save a backup regularly, and the separate movement-recordings file if you want to keep the recorded movement. Data lives in this browser, unencrypted, and is lost if browser data is cleared.
 
 Standing balance games need a therapist beside the patient.
 
@@ -47,6 +50,12 @@ Keep `--protocol HTTP/1.1` (Python 3.11 or newer). Without it, large tracking fi
 node --test "tests/*.test.mjs"
 ```
 
+Browser check with a simulated person (needs Chrome and Node 22; takes about two minutes):
+
+```bash
+node tests/browser/run-e2e.mjs raise reach
+```
+
 ## Structure
 
 ```text
@@ -57,6 +66,9 @@ js/dom.js  js/icons.js  js/shell.js          page building blocks
 js/pages/               one script per page (plan.js holds the chosen games)
 js/core/metrics.js      measurement formulas (tested)
 js/core/progress.js     personal best, automatic difficulty, CSV (tested)
+js/core/signal.js       smoothing, speed, SPARC (tested)    js/core/kinematics.js  repetition measures (tested)
+js/core/recorder.js     movement recording format (tested)  js/core/analyse.js     cuts a recording into repetitions
+js/traces.js            movement recordings in IndexedDB    METRICS.md             every measure defined, with limits
 js/config/tasks.js      daily tasks
 js/games/registry.js    the list of games, their options and measures
 js/games/runner.js      camera check, calibration, practice, pause, stop, result

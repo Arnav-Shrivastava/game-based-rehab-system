@@ -21,6 +21,7 @@ function render() {
   const mine = p ? Storage.getSessionsForPatient(p.id) : [];
   const recent = Storage.getSessions().slice(-6).reverse();
   fill($('main'),
+    h('p', { class: 'caution' }, 'Research preview. Movement measures have not yet been checked against clinical instruments. Do not use them alone for treatment decisions.'),
     h('section', { class: 'hello' },
       h('div', {},
         h('h1', {}, p ? `Session for ${UI.patientName(p)}` : 'Who is playing today?'),
