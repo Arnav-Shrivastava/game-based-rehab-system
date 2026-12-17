@@ -185,10 +185,10 @@ export function sessionQuality(frames, { needs = [], brightnessMin = null, width
 }
 
 /**
- * Smoothed angle and hand-speed curves for the movement viewer, on one even time grid (seconds).
+ * Smoothed angle (shoulder, or elbow bend) and hand-speed curves for the movement viewer, on one even time grid (seconds).
  * Gaps in tracking stay empty (null) instead of being drawn as straight lines.
  */
-export function viewSeries(frames, side, view = 'front') {
+export function viewSeries(frames, side, view = 'front', joint = 'shoulder') {
   const c = SIDE[side], n = frames.length;
   if (n < 8) return { t: [], angle: [], speed: [] };
   const ts = frames.map(f => f.t), T0 = ts[0], T1 = ts[n - 1], len = Math.floor((T1 - T0) * HZ / 1000) + 1;
@@ -200,7 +200,9 @@ export function viewSeries(frames, side, view = 'front') {
     for (let i = 0; i < sm.length; i++) if (off + i < len && raw.v[i] != null) out[off + i] = sm[i];
     return out;
   };
-  const angle = onGrid(series(frames, p => ok(p, c + 'sh', c + 'el', c + 'hip') ? shoulderAngle(p[c + 'sh'], p[c + 'el'], p[c + 'hip']) : null));
+  const angle = onGrid(series(frames, joint === 'elbow'
+    ? p => ok(p, c + 'sh', c + 'el', c + 'wr') ? 180 - elbowAngle(p[c + 'sh'], p[c + 'el'], p[c + 'wr']) : null // elbow bend: 0 = straight
+    : p => ok(p, c + 'sh', c + 'el', c + 'hip') ? shoulderAngle(p[c + 'sh'], p[c + 'el'], p[c + 'hip']) : null));
   const x = onGrid(series(frames, p => ok(p, c + 'sh', c + 'wr') ? (p[c + 'wr'].x - p[c + 'sh'].x) / sc : null));
   const y = onGrid(series(frames, p => ok(p, c + 'sh', c + 'wr') ? (p[c + 'wr'].y - p[c + 'sh'].y) / sc : null));
   const fx = x.map(v => v ?? 0), fy = y.map(v => v ?? 0), sp = speedOf(fx, fy, HZ);

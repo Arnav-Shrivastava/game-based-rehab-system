@@ -26,6 +26,7 @@ export const GROUPS = [
   { id: 'balance', name: 'Balance', desc: 'Controlled leaning, seated or standing', icon: 'balance' },
   { id: 'mind', name: 'Memory and attention', desc: 'Find, alternate, sort and remember', icon: 'mind' },
   { id: 'daily', name: 'Daily tasks', desc: 'Everyday steps in the right order', icon: 'task' },
+  { id: 'assess', name: 'Assessments', desc: 'Fixed tests, the same every time. Not scored as games.', icon: 'check' },
 ];
 
 export const GAMES = [
@@ -52,6 +53,21 @@ export const GAMES = [
     best: { key: 'avgSyncDelay', label: 'Hand timing gap', unit: ' ms', better: 'low' }, load: () => import('./bilateral.js'),
   },
   {
+    id: 'shelf', group: 'arm', name: 'Shelf Picker', gameType: 'movement-shelf-picker', level: 5, camera: 'pose', view: 'side', needs: [],
+    desc: 'Raise your arm forward to pick fruit from the shelf.',
+    steps: ['Stand or sit side-on to the camera, the arm you are testing nearest to it.', 'Raise your arm forward until the marker reaches the fruit.', 'Hold still, then lower your arm slowly.'],
+    options: [{ key: 'side', label: 'Arm', choices: [['left', 'Left'], ['right', 'Right']], value: 'right' },
+      { key: 'reps', label: 'Fruit', choices: [[4, '4'], [6, '6'], [8, '8'], [12, '12']], value: 6 }],
+    best: { key: 'peakAngle', label: 'Highest raise', unit: '°', better: 'high' }, load: () => import('./angle-games.js').then(m => ({ create: c => m.createShelf(c) })),
+  },
+  {
+    id: 'paddle', group: 'arm', name: 'Paddle', gameType: 'movement-paddle', level: 6, camera: 'pose', view: 'side', needs: [],
+    desc: 'Bend and straighten your elbow to a steady beat.',
+    steps: ['Stand or sit side-on to the camera, the arm you are testing nearest to it.', 'Bend your elbow when the bar says Bend, straighten it when it says Straighten.', 'Keep with the beat. There is no rush.'],
+    options: [{ key: 'side', label: 'Arm', choices: [['left', 'Left'], ['right', 'Right']], value: 'right' }, SPEED, DURATION],
+    best: ACC, load: () => import('./angle-games.js').then(m => ({ create: c => m.createPaddle(c) })),
+  },
+  {
     id: 'trace', group: 'arm', name: 'Trace the Path', gameType: 'movement-trace-path', level: 2, camera: 'hand', needs: ['hand'],
     desc: 'Follow a curved path slowly and steadily.',
     steps: ['Point with one finger.', 'Start on the green circle.', 'Follow the path to the flag, staying inside it.'],
@@ -64,6 +80,14 @@ export const GAMES = [
     steps: ['Face the camera so your shoulders and hips are visible.', 'Lean your body left or right. Do not step.', 'Move the basket under the fruit.'],
     options: [{ key: 'posture', label: 'Position', choices: [['seated', 'Seated'], ['standing', 'Standing (therapist beside)']], value: 'seated' }, SPEED, DURATION, MODE],
     best: { key: 'leanSymmetry', label: 'Left/right balance', unit: '%', better: 'high' }, load: () => import('./balance.js'),
+  },
+  {
+    id: 'rise', group: 'balance', name: 'Rise & Grow', gameType: 'balance-rise-grow', level: 2, camera: 'pose', view: 'front', needs: ['lsh', 'rsh', 'lhip', 'rhip'],
+    caution: 'A therapist must stay beside the person. Use a firm chair without armrests. Stop if unsteady.',
+    desc: 'Stand up from a chair to make a plant grow.',
+    steps: ['Sit on a firm chair, facing the camera, with your shoulders and hips in view.', 'Stand up fully, then sit down.', 'Every stand makes the plant grow.'],
+    options: [{ key: 'reps', label: 'Stands', choices: [[3, '3'], [5, '5'], [8, '8']], value: 5 }],
+    best: { key: 'stsRepMean', label: 'Time per stand', unit: ' s', better: 'low' }, load: () => import('./sts.js').then(m => ({ create: c => m.createSts(c, { game: true }) })),
   },
   {
     id: 'find', group: 'mind', name: 'Find the Colour', gameType: 'cognitive-find', level: 1,
@@ -95,6 +119,35 @@ export const GAMES = [
     steps: ['Read or listen to the question.', 'Touch the picture of the next step.', 'If it is not right, you get a hint.'],
     options: [{ key: 'task', label: 'Task', choices: [['make_tea', 'Make tea'], ['brush_teeth', 'Brush teeth'], ['go_out', 'Get ready to go out']], value: 'make_tea' }],
     best: ACC, load: () => import('./tasks.js'),
+  },
+  {
+    id: 'as-abduction', group: 'assess', kind: 'assessment', name: 'Shoulder raise: sideways', gameType: 'assess-shoulder-side', level: 21, camera: 'pose', view: 'front', needs: ['lsh', 'rsh', 'lhip', 'rhip'],
+    desc: 'Raise the arm out to the side as high as is comfortable and hold it still. Three holds per arm.',
+    steps: ['Face the camera with your arms by your sides.', 'Raise the arm out to the side as high as is comfortable.', 'Hold it still until you hear the tone, then lower it slowly.'],
+    options: [{ key: 'side', label: 'Arm', choices: [['right', 'Right'], ['left', 'Left'], ['both', 'Both (right first)']], value: 'right' }],
+    best: { key: 'romMax', label: 'Best angle', unit: '°', better: 'high' }, load: () => import('./angle-games.js').then(m => ({ create: c => m.createAssessment(c, 'abduction') })),
+  },
+  {
+    id: 'as-flexion', group: 'assess', kind: 'assessment', name: 'Shoulder raise: forward', gameType: 'assess-shoulder-forward', level: 22, camera: 'pose', view: 'side', needs: [],
+    desc: 'Raise the arm forward as high as is comfortable and hold it still. Camera side-on. Three holds per arm.',
+    steps: ['Stand or sit side-on to the camera, the arm being tested nearest to it.', 'Raise the arm forward as high as is comfortable.', 'Hold it still until you hear the tone, then lower it slowly.'],
+    options: [{ key: 'side', label: 'Arm', choices: [['right', 'Right'], ['left', 'Left'], ['both', 'Both (right first)']], value: 'right' }],
+    best: { key: 'romMax', label: 'Best angle', unit: '°', better: 'high' }, load: () => import('./angle-games.js').then(m => ({ create: c => m.createAssessment(c, 'flexion') })),
+  },
+  {
+    id: 'as-elbow', group: 'assess', kind: 'assessment', name: 'Elbow bend', gameType: 'assess-elbow-bend', level: 23, camera: 'pose', view: 'side', needs: [],
+    desc: 'Bend the elbow as far as is comfortable and hold it still. Camera side-on. Three holds per arm.',
+    steps: ['Stand or sit side-on to the camera, the arm being tested nearest to it.', 'Keep the upper arm by your side and bend the elbow as far as is comfortable.', 'Hold it still until you hear the tone, then straighten it slowly.'],
+    options: [{ key: 'side', label: 'Arm', choices: [['right', 'Right'], ['left', 'Left'], ['both', 'Both (right first)']], value: 'right' }],
+    best: { key: 'romMax', label: 'Best bend', unit: '°', better: 'high' }, load: () => import('./angle-games.js').then(m => ({ create: c => m.createAssessment(c, 'elbow') })),
+  },
+  {
+    id: 'as-sts', group: 'assess', kind: 'assessment', name: 'Five sit-to-stands (timed)', gameType: 'assess-sit-to-stand', level: 24, camera: 'pose', view: 'front', needs: ['lsh', 'rsh', 'lhip', 'rhip'],
+    caution: 'A therapist must stay beside the person. Use a firm chair without armrests. Stop if unsteady.',
+    desc: 'Stand up and sit down five times as fast as is safe. Timed from leaving the seat to the fifth stand.',
+    steps: ['Sit tall on a firm chair, feet flat, facing the camera with shoulders and hips in view.', 'Stand up fully and sit down, five times, as fast as is safe.', 'The timer starts when you first rise.'],
+    options: [],
+    best: { key: 'stsTime', label: 'Time for five stands', unit: ' s', better: 'low' }, load: () => import('./sts.js').then(m => ({ create: c => m.createSts(c) })),
   },
 ];
 
@@ -128,6 +181,14 @@ export const FIELDS = {
   sway: ['Quiet sway', v => v + '% of shoulder width'],
   repsGood: ['Clean repetitions (tracked well)', v => String(v)],
   romMean: ['Average range of motion', v => v + '°'],
+  romMax: ['Best angle held', v => v + '°'],
+  holdSd: ['Hold steadiness (wobble)', v => v + '°'],
+  assessHolds: ['Holds captured', v => String(v)],
+  stsTime: ['Time for the stands', v => v + ' s'],
+  stsRepMean: ['Average time per stand', v => v + ' s'],
+  stsSlowingPct: ['Last stand compared with first', v => (v > 0 ? '+' : '') + v + '%'],
+  cycleTime: ['Time per bend and straighten', v => v + ' s'],
+  cycleTimeSd: ['Rhythm variation', v => v + ' s'],
   romLeft: ['Average range, left', v => v + '°'],
   romRight: ['Average range, right', v => v + '°'],
   romSymmetry: ['Left/right range balance', v => v + '%'],

@@ -145,3 +145,13 @@ test('lean dynamics: speed towards each side and time to return', () => {
   assert.ok(d.recoveryLeft > 0 && d.recoveryLeft < 0.7, 'left recovery ' + d.recoveryLeft);
   assert.deepEqual(k.leanDynamics([], { left: 8, right: 10 }), { speedLeft: null, speedRight: null, recoveryLeft: null, recoveryRight: null });
 });
+
+test('viewer curve can show the elbow bend instead of the shoulder angle', () => {
+  const bent = clip(1.2, () => 0).map((f, i, all) => { // upper arm down, forearm bending up to 90 degrees
+    const u = mj(i / (all.length - 1)), d = -90 * u * Math.PI / 180, el = f.pose.rel;
+    return { ...f, pose: { ...f.pose, rwr: P(el.x - L * Math.sin(d), el.y + L * Math.cos(d)) } };
+  });
+  const shoulder = k.viewSeries(bent, 'right'), elbow = k.viewSeries(bent, 'right', 'front', 'elbow');
+  assert.ok(Math.max(...shoulder.angle.filter(x => x != null)) < 3, 'the shoulder does not move');
+  near(Math.max(...elbow.angle.filter(x => x != null)), 90, 3);
+});

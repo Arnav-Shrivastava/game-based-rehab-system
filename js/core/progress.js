@@ -84,7 +84,7 @@ export function sessionsToCsv(sessions, patients) {
 /** One row per repetition, with the patient code only. */
 export function repsToCsv(sessions, patients) {
   const code = new Map(patients.map(p => [p.id, p.code]));
-  const rows = sessions.flatMap(s => (s.reps || []).map((r, i) => ({ patientCode: code.get(s.patientId) || 'unknown', date: s.date, game: sessionLabel(s), difficulty: s.difficulty, rep: i + 1, ...r })));
+  const rows = sessions.flatMap(s => (Array.isArray(s.reps) ? s.reps : []).map((r, i) => ({ patientCode: code.get(s.patientId) || 'unknown', date: s.date, game: sessionLabel(s), difficulty: s.difficulty, rep: i + 1, ...r })));
   const head = [...new Set(rows.flatMap(r => Object.keys(r)))];
   return [head, ...rows.map(r => head.map(k => r[k]))].map(r => r.map(csvCell).join(',')).join('\r\n');
 }

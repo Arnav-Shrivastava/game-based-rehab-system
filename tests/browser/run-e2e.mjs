@@ -1,6 +1,6 @@
 /**
  * End-to-end check in headless Chrome, with a simulated person (see fake-tracker.js).
- * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|clinical|validate] [more...]
+ * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|clinical|assess|elbow|shelf|paddle|sts|rise|validate] [more...]
  * Needs Chrome and Node 22. Starts its own tiny web server. Exits with 1 if anything fails.
  * Optional: CHROME=path to chrome.exe, E2E_TMP=folder for Chrome's temporary profile.
  */
@@ -60,6 +60,15 @@ const run = async expr => {
 const go = async url => { await send('Page.navigate', { url }); await sleep(900); };
 await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
 
+// new games and tests: which game each scenario plays, which simulated movement it uses, and its options
+const NEW = {
+  assess: { game: 'as-abduction', fake: 'raise', opts: { side: 'right' } },
+  elbow: { game: 'as-elbow', fake: 'elbow', opts: { side: 'right' } },
+  shelf: { game: 'shelf', fake: 'raise', opts: { side: 'right', reps: 4, level: 'easy' } },
+  paddle: { game: 'paddle', fake: 'paddle', opts: { side: 'right', speed: 'normal', minutes: 1 } },
+  sts: { game: 'as-sts', fake: 'sts', opts: {} },
+  rise: { game: 'rise', fake: 'sts', opts: { reps: 3 } },
+};
 const SETUP = (scenario, extra = {}) => `(() => {
   localStorage.clear();
   const opts = { raise: { side: 'right', reps: 4, level: 'easy' }, reach: { side: 'right', minutes: 1, size: 'large', speed: 'normal', level: 'easy' } };
@@ -152,27 +161,44 @@ for (const scenario of scenarios) {
     continue;
   }
   if (scenario === 'validate') { await validateScenario(); continue; }
-  const clinical = scenario === 'clinical', game = clinical ? 'reach' : scenario; // 'clinical' = Reach & Pop in clinical mode
+  const clinical = scenario === 'clinical', nw = NEW[scenario], game = clinical ? 'reach' : nw ? nw.game : scenario, fake = nw ? nw.fake : clinical ? 'reach' : scenario; // 'clinical' = Reach & Pop in clinical mode
   await go(`${base}/index.html`);
-  await run(SETUP(game, clinical ? { mode: 'clinical' } : {}));
+  await run(SETUP(game, clinical ? { mode: 'clinical' } : nw ? nw.opts : {}));
   await go(`${base}/tests/browser/play-fake.html?game=${game}`);
   for (let i = 0; i < 40 && !(await run(`!!document.getElementById('btn-start')`)); i++) await sleep(500); // slower on a real network
-  await run(`window.__scenario = '${game}'; document.querySelector('input[type=checkbox]').checked = false; document.getElementById('btn-start').click(); true`);
+  await run(`window.__scenario = '${fake}'; document.querySelector('input[type=checkbox]').checked = false; document.getElementById('btn-start').click(); true`);
   let session = null;
   const seen = new Set();
   for (let s = 0; s < 150 && !session; s++) {
     await sleep(1000);
     const say = await run(`(document.getElementById('say')?.textContent || '') + ' | ' + (document.getElementById('overlay')?.hidden ? '' : document.getElementById('overlay').innerText.replace(/\\s+/g, ' ').slice(0, 70))`);
     if (!seen.has(say)) { seen.add(say); console.log(`  ${String(s).padStart(3)}s  ${say}`); }
+    if (fake === 'sts' && /Stand up and sit down/.test(say)) await run(`window.__stsGo ??= performance.now(); true`);
     session = JSON.parse(await run(`localStorage.getItem('cognicare_sessions')`) || 'null')?.[0] || null;
   }
   check(!!session, 'a session was saved');
   if (session) {
     console.log('  summary:', JSON.stringify({ accuracy: session.accuracy, correct: session.correct, wrong: session.wrong, repsGood: session.repsGood, repsTotal: session.repsTotal,
-      romMean: session.romMean, sparcMean: session.sparcMean, velPeaksMean: session.velPeaksMean, trunkDispMax: session.trunkDispMax, peakSpeedMean: session.peakSpeedMean, quality: session.quality }));
-    check(Array.isArray(session.reps) && session.reps.length > 0, `repetitions were cut out (${session.reps?.length ?? 0})`);
+      romMean: session.romMean, sparcMean: session.sparcMean, velPeaksMean: session.velPeaksMean, trunkDispMax: session.trunkDispMax, peakSpeedMean: session.peakSpeedMean, comfortMax: session.comfortMax, cycleTime: session.cycleTime, quality: session.quality }));
+    if (!nw) check(Array.isArray(session.reps) && session.reps.length > 0, `repetitions were cut out (${session.reps?.length ?? 0})`);
     check(session.quality && typeof session.quality.ok === 'boolean', 'a data-quality record was saved');
-    if (scenario === 'raise') {
+    if (nw) {
+      check(session.completed === true, `the ${nw.game} session finished (${session.endReason})`);
+      if (scenario === 'assess' || scenario === 'elbow') {
+        check(session.assessHolds === 3, `three holds were captured (${session.assessHolds})`);
+        check(Math.abs(session.romMax - 100) <= 6, `best angle is about 100 degrees (${session.romMax})`);
+        check(session.holdSd != null && session.holdSd < 3, `holds were steady (${session.holdSd})`);
+        check(session.accuracy == null, 'an assessment has no accuracy score');
+      }
+      if (scenario === 'shelf') { check(session.correct >= 3, `fruit was picked (${session.correct} of 4)`); check(session.peakAngle >= 85, `highest raise recorded (${session.peakAngle})`); }
+      if (scenario === 'paddle') { check(session.accuracy != null && session.correct > 0, `beats were hit (${session.correct} hit, ${session.wrong} missed)`); }
+      if (scenario === 'sts' || scenario === 'rise') {
+        const want = scenario === 'sts' ? 5 : 3;
+        check(session.correct === want, `${want} stands were counted (${session.correct})`);
+        check(session.stsTime >= want * 3.5 - 4 && session.stsTime <= want * 3.5 + 1, `time for the stands is plausible (${session.stsTime} s)`);
+        check(session.stsRepMean >= 2 && session.stsRepMean <= 4.5, `average time per stand is plausible, the first stand is quicker (${session.stsRepMean} s)`);
+      }
+    } else if (scenario === 'raise') {
       check(session.repsGood >= 3, `at least 3 clean repetitions (${session.repsGood})`);
       check(Math.abs(session.romMean - 100) < 8, `range of motion is about 100 degrees (${session.romMean})`);
       check(session.velPeaksMean >= 1 && session.velPeaksMean <= 1.5, `a smooth raise has about 1 speed peak (${session.velPeaksMean})`);
@@ -195,9 +221,10 @@ for (const scenario of scenarios) {
     await sleep(1500);
     const page = await run(`({ tiles: document.querySelectorAll('.tile').length, rows: document.querySelectorAll('table tbody tr').length,
       canvases: document.querySelectorAll('canvas').length, loading: document.body.innerText.includes('Loading the recording'), nodata: document.body.innerText.includes('No movement data yet') })`);
-    check(page.tiles >= 5 && !page.nodata, `therapist view shows the session (${page.tiles} tiles)`);
+    check(page.tiles >= (nw ? 2 : 5) && !page.nodata, `therapist view shows the session (${page.tiles} tiles)`);
     check(page.rows === (session.reps?.length ?? 0), `therapist view lists every repetition (${page.rows})`);
-    check(page.canvases >= 1 && !page.loading, `the recorded movement is drawn (${page.canvases} charts)`);
+    const sitting = scenario === 'sts' || scenario === 'rise'; // no arm-angle graph for a sit-to-stand
+    check((sitting ? page.canvases === 0 : page.canvases >= 1) && !page.loading, `the recorded movement is ${sitting ? 'not drawn as an arm graph' : 'drawn'} (${page.canvases} charts)`);
     if (process.env.E2E_SHOTS) {
       const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
       fs.writeFileSync(path.join(process.env.E2E_SHOTS, `clinic-${scenario}.png`), Buffer.from(shot.result.data, 'base64'));

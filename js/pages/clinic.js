@@ -5,7 +5,8 @@ import { UI } from '../ui.js';
 import { h, fill, $ } from '../dom.js';
 import { icon } from '../icons.js';
 import { mountShell } from '../shell.js';
-import { sessionKey, sessionLabel, counted, repsToCsv } from '../core/progress.js';
+import { sessionKey, sessionLabel, counted, repsToCsv, headline } from '../core/progress.js';
+import { FIELDS, gameByType } from '../games/registry.js';
 import { Traces } from '../traces.js';
 import { decodeFrames, traceToJson } from '../core/recorder.js';
 import { viewSeries, windowsFromMarkers, HZ } from '../core/kinematics.js';
@@ -14,7 +15,9 @@ const state = { patient: Storage.getActivePatient()?.id || '', game: '', session
 let charts = [];
 const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
 const byDate = list => [...list].sort((a, b) => new Date(a.date) - new Date(b.date));
-const has = s => s.schemaVersion >= 2 && (s.reps?.length || s.quality);
+const has = s => s.schemaVersion >= 2 && (s.reps?.length || s.quality || gameByType(s.gameType)?.camera === 'pose');
+/** Descriptive fields that are not measurements, left out of the tiles. */
+const PLAIN = new Set(['side', 'posture', 'inputMode', 'handUsed', 'trackingPct', 'pain', 'fatigue']);
 const show = (v, unit = '') => v == null ? 'No data' : v + unit;
 
 function select(label, value, options, onchange) {
@@ -85,9 +88,9 @@ async function viewer(host, session) {
   const frames = decodeFrames(trace);
   const sides = [...new Set((session.reps || []).map(r => r.side))].filter(Boolean);
   if (!state.side || !['left', 'right'].includes(state.side)) state.side = session.side === 'left' || session.side === 'right' ? session.side : (session.hitsLeft > session.hitsRight ? 'left' : sides.includes('right') || !sides.length ? 'right' : sides[0]);
-  const v = viewSeries(frames, state.side);
+  const elbow = ['as-elbow', 'paddle'].includes(gameByType(session.gameType)?.id), v = viewSeries(frames, state.side, 'front', elbow ? 'elbow' : 'shoulder');
   const wins = [['rep-start', 'rep-end'], ['target', 'hit'], ['pair', 'done']].flatMap(([a, b]) => windowsFromMarkers(trace.markers, a, b));
-  const canvas = h('canvas', { role: 'img', 'aria-label': 'Shoulder angle and hand speed over time' });
+  const canvas = h('canvas', { role: 'img', 'aria-label': 'Joint angle and hand speed over time' });
   const color = css('--chart') || '#2667c9', ink = css('--muted'), line = css('--line');
   const bands = { id: 'bands', beforeDatasetsDraw(c) {
     const { ctx, chartArea: a, scales: { x } } = c;
@@ -104,7 +107,7 @@ async function viewer(host, session) {
   charts.push(new Chart(canvas, {
     type: 'line', plugins: [bands],
     data: { labels: v.t, datasets: [
-      { label: 'Shoulder angle (degrees)', data: v.angle, borderColor: color, borderWidth: 2, pointRadius: 0, spanGaps: false, yAxisID: 'y' },
+      { label: elbow ? 'Elbow bend (degrees)' : 'Shoulder angle (degrees)', data: v.angle, borderColor: color, borderWidth: 2, pointRadius: 0, spanGaps: false, yAxisID: 'y' },
       { label: 'Hand speed (shoulder widths per s)', data: v.speed, borderColor: '#c8352b', borderWidth: 1.5, pointRadius: 0, spanGaps: false, yAxisID: 'y2' }] },
     options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { labels: { color: ink } }, tooltip: { callbacks: { title: i => i[0].label + ' s' } } },
@@ -131,28 +134,41 @@ function render() {
   if (!state.patient) body.push(h('div', { class: 'empty' }, h('p', {}, patients.length ? 'Choose a patient to see their movement measures.' : 'Add a patient first.')));
   else if (!cur) body.push(h('div', { class: 'empty' }, h('p', {}, 'No movement data yet. Play Arm Raise, Reach & Pop or Two-Hand Catch with the camera, with "Record movement" turned on in Settings.')));
   else {
-    const q = cur.quality, reps = cur.reps || [];
+    const q = cur.quality, reps = Array.isArray(cur.reps) ? cur.reps : [];
     if (q && !q.ok) body.push(h('p', { class: 'caution' }, 'Tracking was not ideal in this session: ' + q.issues.join('; ') + '. Treat its numbers with care.'));
-    body.push(h('div', { class: 'tiles' },
-      tile('Clean repetitions', cur.repsTotal ? `${cur.repsGood} of ${cur.repsTotal}` : 'No data', 'Repetitions where the body was tracked well'),
-      tile('Average range of motion', show(cur.romMean, '°'), 'Largest minus smallest shoulder angle in each repetition, averaged'),
-      tile('Peak hand speed', show(cur.peakSpeedMean), 'In shoulder widths per second'),
-      tile('Smoothness', show(cur.sparcMean), 'SPARC. Always negative: nearer 0 is smoother'),
-      tile('Speed peaks per movement', show(cur.velPeaksMean), '1 means one smooth push. More means stop-start movement'),
-      tile('Body movement during reach', show(cur.trunkDispMax, '°'), 'Largest lean of the body while reaching. A sign of compensating'),
-      cur.romSymmetry != null && tile('Left/right range balance', cur.romSymmetry + '%', '100% means both sides moved equally'),
-      cur.fatigueRomPct != null && tile('Range, first to last third', (cur.fatigueRomPct > 0 ? '+' : '') + cur.fatigueRomPct + '%', 'A fall suggests tiredness'),
-      cur.fatigueSpeedPct != null && tile('Speed, first to last third', (cur.fatigueSpeedPct > 0 ? '+' : '') + cur.fatigueSpeedPct + '%'),
-      q && tile('Tracking quality', q.ok ? 'Good' : `${q.issues.length} issue${q.issues.length > 1 ? 's' : ''}`, q ? `${q.fps ?? '?'} frames per second, body visible ${q.visiblePct ?? '?'}% of the time` : '')));
-    const done = sessions.filter(counted);
-    const charts2 = [trend('Average range of motion', done, 'romMean', '°'), trend('Peak hand speed', done, 'peakSpeedMean', ' shoulder widths per s'),
-      trend('Smoothness (nearer 0 is smoother)', done, 'sparcMean', ''), trend('Body movement during reach', done, 'trunkDispMax', '°')].filter(Boolean);
-    if (charts2.length) body.push(h('div', { class: 'charts' }, charts2));
+    const g = gameByType(cur.gameType), b = headline(cur), done = sessions.filter(counted);
+    const qualityTile = q && tile('Tracking quality', q.ok ? 'Good' : `${q.issues.length} issue${q.issues.length > 1 ? 's' : ''}`, `${q.fps ?? '?'} frames per second, body visible ${q.visiblePct ?? '?'}% of the time`);
+    if (reps.length) {
+      // arm games that mark repetitions: per-repetition movement quality
+      body.push(h('div', { class: 'tiles' },
+        tile('Clean repetitions', cur.repsTotal ? `${cur.repsGood} of ${cur.repsTotal}` : 'No data', 'Repetitions where the body was tracked well'),
+        tile('Average range of motion', show(cur.romMean, '°'), 'Largest minus smallest shoulder angle in each repetition, averaged'),
+        tile('Peak hand speed', show(cur.peakSpeedMean), 'In shoulder widths per second'),
+        tile('Smoothness', show(cur.sparcMean), 'SPARC. Always negative: nearer 0 is smoother'),
+        tile('Speed peaks per movement', show(cur.velPeaksMean), '1 means one smooth push. More means stop-start movement'),
+        tile('Body movement during reach', show(cur.trunkDispMax, '°'), 'Largest lean of the body while reaching. A sign of compensating'),
+        cur.romSymmetry != null && tile('Left/right range balance', cur.romSymmetry + '%', '100% means both sides moved equally'),
+        cur.fatigueRomPct != null && tile('Range, first to last third', (cur.fatigueRomPct > 0 ? '+' : '') + cur.fatigueRomPct + '%', 'A fall suggests tiredness'),
+        cur.fatigueSpeedPct != null && tile('Speed, first to last third', (cur.fatigueSpeedPct > 0 ? '+' : '') + cur.fatigueSpeedPct + '%'),
+        qualityTile));
+      const charts2 = [trend('Average range of motion', done, 'romMean', '°'), trend('Peak hand speed', done, 'peakSpeedMean', ' shoulder widths per s'),
+        trend('Smoothness (nearer 0 is smoother)', done, 'sparcMean', ''), trend('Body movement during reach', done, 'trunkDispMax', '°')].filter(Boolean);
+      if (charts2.length) body.push(h('div', { class: 'charts' }, charts2));
+    } else {
+      // tests, balance and the other games: the measures this session actually has
+      const own = Object.entries(FIELDS).filter(([k]) => cur[k] != null && !PLAIN.has(k)).map(([k, [label, fmt]]) => tile(label, fmt(cur[k])));
+      body.push(h('div', { class: 'tiles' }, cur.accuracy != null && tile('Accuracy', cur.accuracy + '%'), own, qualityTile));
+      const charts2 = [b.key !== 'accuracy' && trend(b.label, done, b.key, b.unit), trend('Accuracy', done, 'accuracy', '%')].filter(Boolean);
+      if (charts2.length) body.push(h('div', { class: 'charts' }, charts2));
+    }
+    const showGraph = !!g && ['arm', 'assess'].includes(g.group) && g.id !== 'as-sts';
     const host = h('div', {}, h('p', { class: 'muted' }, 'Loading the recording...'));
-    body.push(h('section', { class: 'panel-flat' }, h('h2', {}, 'Recorded movement'),
-      h('p', { class: 'muted' }, 'Shoulder angle (blue) and hand speed (red) through the session. Grey bands are the repetitions. Gaps mean the camera lost the body.'),
-      reps.some(r => r.side) && h('div', { class: 'no-print' }, select('Arm shown', state.side || 'right', [['left', 'Left'], ['right', 'Right']], v => pick('side', v))), host));
-    viewer(host, cur);
+    if (showGraph) {
+      body.push(h('section', { class: 'panel-flat' }, h('h2', {}, 'Recorded movement'),
+        h('p', { class: 'muted' }, 'Joint angle (blue: shoulder, or elbow bend for elbow tests) and hand speed (red) through the session. Grey bands are the repetitions. Gaps mean the camera lost the body.'),
+        reps.some(r => r.side) && h('div', { class: 'no-print' }, select('Arm shown', state.side || 'right', [['left', 'Left'], ['right', 'Right']], v => pick('side', v))), host));
+      viewer(host, cur);
+    }
     body.push(reachMap(reps), repTable(reps));
     if (cur.notes) body.push(h('section', { class: 'panel-flat' }, h('h2', {}, 'Therapist notes'), h('p', {}, cur.notes)));
     body.push(h('p', { class: 'muted' }, 'Research preview. These measures come from a single webcam, in 2D, and have not yet been checked against a goniometer or motion-capture system. Use them to follow change over time, not as a diagnosis.'));

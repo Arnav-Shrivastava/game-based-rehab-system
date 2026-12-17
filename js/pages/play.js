@@ -77,7 +77,7 @@ function setup() {
         h('h2', {}, `Settings for ${UI.patientName(patient)}`),
         choiceRow('Difficulty', [['auto', `Automatic (${cap(auto)})`], ...DIFFICULTIES.map(d => [d, cap(d)])], level, v => { level = v; }),
         game.options.map(o => choiceRow(o.label, o.choices, options[o.key], v => { options[o.key] = v; showNote(); })),
-        note, clinicalNote,
+        note, clinicalNote, game.caution && h('p', { class: 'caution' }, game.caution),
         h('label', { class: 'check' }, practice, 'Practise for 20 seconds first (not scored)'),
         h('button', { id: 'btn-start', class: 'btn btn-primary btn-big wide', onclick: start }, icon('play'), 'Start'),
         next && h('p', { class: 'muted' }, 'Next: ' + next.name))));

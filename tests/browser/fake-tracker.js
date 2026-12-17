@@ -1,12 +1,13 @@
 /**
  * Test helper, not part of the app. Replaces the camera tracker with a simulated person so the real
  * game flow (camera check, calibration, play, save) can be run in a browser without a webcam.
- * The scenario is chosen with window.__scenario: 'raise' (right arm raised sideways, 5 s cycles), 'reach' (right hand sweeping) or 'validate' (an arm held at a set angle).
+ * The scenario is chosen with window.__scenario: 'raise' (right arm raised sideways, 5 s cycles), 'reach' (right hand sweeping) or 'validate' (an arm held at a set angle), 'elbow', 'paddle' (elbow bending) or 'sts' (sit-to-stand, started by setting window.__stsGo).
  */
 import { Tracker, POSE } from '../../js/games/tracker.js';
 
 const W = 640, H = 480;
 const P = (x, y) => ({ x, y, v: 1 });
+const paddle = { flex: 0, want: 0, t: 0 };
 const mj = t => { t = Math.min(1, Math.max(0, t)); return 10 * t ** 3 - 15 * t ** 4 + 6 * t ** 5; };
 
 /** Arm angle (degrees from the trunk) at time t seconds, in a 5 s cycle: up, hold, down, rest. */
@@ -27,6 +28,19 @@ export function skeleton(t, scenario = window.__scenario || 'raise') {
     const a = (-20 + 55 * Math.sin(1.1 * t)) * Math.PI / 180, R = 140 + 50 * Math.sin(0.7 * t);
     wrist = P(sh.r.x - R * Math.cos(a), sh.r.y + R * Math.sin(a));
     pose.rel = P((sh.r.x + wrist.x) / 2, (sh.r.y + wrist.y) / 2 + 10);
+  } else if (scenario === 'elbow' || scenario === 'paddle') {
+    // elbow bend of the right arm, upper arm by the side. 'elbow': up, hold, down, rest (like 'raise').
+    // 'paddle': the simulated person follows the cue on the screen (Bend / Straighten) with a short delay.
+    let flex;
+    if (scenario === 'elbow') flex = raiseAngle(t);
+    else {
+      const txt = (document.getElementById('say')?.textContent || '') + ' ' + (document.getElementById('overlay')?.innerText || '');
+      const want = /Straighten|hang straight/.test(txt) ? 0 : /Bend/.test(txt) ? 100 : paddle.want;
+      paddle.flex += (want - paddle.flex) * (1 - Math.exp(-Math.max(0, t - paddle.t) / 0.25)); paddle.want = want; paddle.t = t; flex = paddle.flex;
+    }
+    const d = -flex * Math.PI / 180;
+    pose.rel = P(sh.r.x, sh.r.y + 110);
+    wrist = P(pose.rel.x - 100 * Math.sin(d), pose.rel.y + 100 * Math.cos(d));
   } else if (scenario === 'validate') {
     // the validation page: one arm held at window.__fakeArm degrees (plus window.__fakeFlex of elbow bend); window.__fakeWobble shakes it
     const arm = (window.__fakeArm ?? 0) + (window.__fakeWobble ? 15 * Math.sin(t * 8) : 0), flex = window.__fakeFlex ?? 0, mine = window.__fakeSide || 'right', RAD = Math.PI / 180;
@@ -43,6 +57,12 @@ export function skeleton(t, scenario = window.__scenario || 'raise') {
   }
   pose.rwr = wrist;
   pose.ridx = P(wrist.x - 8, wrist.y);
+  if (scenario === 'sts') {
+    // sit-to-stand: seated until window.__stsGo (a performance.now time) is set, then a stand every 3.5 s. The whole body rises 0.9 trunk lengths (trunk = 200).
+    const go = window.__stsGo, c = go == null ? 0 : ((performance.now() - go) / 1000) % 3.5;
+    const u = c < 1 ? 0 : c < 1.8 ? mj((c - 1) / 0.8) : c < 2.5 ? 1 : c < 3.3 ? 1 - mj((c - 2.5) / 0.8) : 0;
+    for (const k of Object.keys(pose)) pose[k] = { ...pose[k], y: pose[k].y - 180 * u };
+  }
   return pose;
 }
 

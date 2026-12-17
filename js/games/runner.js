@@ -153,9 +153,13 @@ export class Runner {
       return out;
     }
     if (s.pose) {
-      const sw = Math.hypot(s.pose.lsh.x - s.pose.rsh.x, s.pose.lsh.y - s.pose.rsh.y) / s.w;
-      if (sw > 0.4) out.push('Move back a little');
-      if (sw < 0.08) out.push('Move closer');
+      // Facing the camera, the shoulders give the distance. Side-on they overlap, so the shoulder-to-hip length is used instead.
+      const side = this.game.view === 'side', p = s.pose;
+      const size = side ? (seen(p, 'lsh', 'rsh', 'lhip', 'rhip') ? Math.hypot((p.lsh.x + p.rsh.x - p.lhip.x - p.rhip.x) / 2, (p.lsh.y + p.rsh.y - p.lhip.y - p.rhip.y) / 2) / s.h : null)
+        : Math.hypot(p.lsh.x - p.rsh.x, p.lsh.y - p.rsh.y) / s.w;
+      const [near, far] = side ? [0.12, 0.6] : [0.08, 0.4];
+      if (size != null && size > far) out.push('Move back a little');
+      if (size != null && size < near) out.push('Move closer');
       for (const k of this.game.needs) {
         if (!seen(s.pose, k) && !out.includes(NEED_TEXT[k])) out.push(NEED_TEXT[k]);
       }
