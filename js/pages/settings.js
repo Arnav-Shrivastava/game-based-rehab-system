@@ -3,6 +3,7 @@ import { UI } from '../ui.js';
 import { h, fill, $ } from '../dom.js';
 import { icon } from '../icons.js';
 import { mountShell } from '../shell.js';
+import { Traces } from '../traces.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 function set(key, value) {
@@ -31,10 +32,26 @@ async function restore(file) {
   } catch (e) { UI.showToast(e.message, 'error'); }
 }
 
+async function saveRecordings() {
+  try {
+    const data = await Traces.exportAll();
+    if (!data.traces.length) return UI.showToast('There are no movement recordings yet.', 'error');
+    UI.download(`cognicare-movement-${today()}.json`, JSON.stringify(data), 'application/json');
+  } catch (e) { UI.showToast('The recordings could not be read: ' + e.message, 'error'); }
+}
+async function restoreRecordings(file) {
+  if (!file) return;
+  try {
+    const n = await Traces.importAll(JSON.parse(await file.text()));
+    UI.showToast(`${n} movement recording${n === 1 ? '' : 's'} restored.`);
+  } catch (e) { UI.showToast(e.message, 'error'); }
+}
+
 function render() {
   mountShell('settings.html');
   const s = Storage.getSettings();
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => { restore(e.target.files[0]); e.target.value = ''; } });
+  const recFile = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => { restoreRecordings(e.target.files[0]); e.target.value = ''; } });
   fill($('main'), h('div', { class: 'title-row' }, h('div', {}, h('h1', {}, 'Settings'),
     h('p', { class: 'muted' }, 'Changes save as you make them. Game settings are chosen on each game\'s own page.'))),
   h('div', { class: 'settings' },
@@ -49,6 +66,7 @@ function render() {
       range(s, 'volume', 'Volume', 0, 100, 5, '%')),
     h('section', { class: 'panel-flat' }, h('h2', {}, 'Sessions and research'),
       toggle(s, 'askComfort', 'Ask about pain and tiredness after each game'),
+      toggle(s, 'recordMovement', 'Record movement for the therapist', 'Saves body positions (never video) so range, speed and smoothness can be reviewed. Stays on this device.'),
       toggle(s, 'researchMode', 'Research mode', 'Shows patient codes instead of names on screen'),
       h('button', { class: 'btn', onclick: async () => {
         if (!await UI.confirmBox('Reset settings?', 'Display, sound and session settings go back to their defaults.', 'Reset', false)) return;
@@ -60,8 +78,10 @@ function render() {
       h('div', { class: 'stack' },
         h('button', { class: 'btn', onclick: () => UI.download(`cognicare-backup-${today()}.json`, JSON.stringify(Storage.exportAll(), null, 1), 'application/json') }, icon('download'), 'Save a backup (contains names)'),
         h('button', { class: 'btn', onclick: () => file.click() }, 'Restore a backup'), file,
+        h('button', { class: 'btn', onclick: saveRecordings }, icon('download'), 'Save movement recordings (a separate file)'),
+        h('button', { class: 'btn', onclick: () => recFile.click() }, 'Restore movement recordings'), recFile,
         h('button', { class: 'btn btn-danger', onclick: async () => {
-          if (!await UI.confirmBox('Delete all sessions?', 'Patients are kept. Every session result is deleted and cannot be recovered without a backup.', 'Delete sessions')) return;
+          if (!await UI.confirmBox('Delete all sessions?', 'Patients are kept. Every session result and movement recording is deleted and cannot be recovered without a backup.', 'Delete sessions')) return;
           Storage.clearSessions();
           UI.showToast('All sessions deleted.');
         } }, 'Delete all sessions'),

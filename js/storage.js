@@ -3,6 +3,8 @@
  * All localStorage reads and writes.
  */
 
+import { Traces } from './traces.js';
+
 export const SCHEMA_VERSION = 2;
 
 export const Storage = (() => {
@@ -61,6 +63,7 @@ export const Storage = (() => {
   function deletePatient(id) {
     savePatients(getPatients().filter(p => p.id !== id));
     saveSessions(getSessions().filter(s => s.patientId !== id));
+    Traces.removeForPatient(id).catch(() => {}); // their movement recordings go too
     if (read(KEYS.active, null) === id) localStorage.removeItem(KEYS.active);
   }
   const getPatientById = id => getPatients().find(p => p.id === id) || null;
@@ -82,7 +85,10 @@ export const Storage = (() => {
   function updateSession(id, updates) {
     saveSessions(getSessions().map(s => s.id === id ? { ...s, ...updates, id } : s));
   }
-  const clearSessions = () => saveSessions([]);
+  function clearSessions() {
+    saveSessions([]);
+    Traces.clear().catch(() => {});
+  }
   const getSessionsForPatient = id => getSessions().filter(s => s.patientId === id);
 
   function endSession(d) {
@@ -108,6 +114,7 @@ export const Storage = (() => {
     fontSize: 16,
     showShapes: true,
     askComfort: true,
+    recordMovement: true,
     researchMode: false,
   };
   const getSettings = () => ({ ...DEFAULTS, ...read(KEYS.settings, {}) });
@@ -142,7 +149,10 @@ export const Storage = (() => {
   function generateId() {
     return 'CC' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
   }
-  const clearAll = () => Object.values(KEYS).forEach(k => localStorage.removeItem(k));
+  function clearAll() {
+    Object.values(KEYS).forEach(k => localStorage.removeItem(k));
+    Traces.clear().catch(() => {});
+  }
 
   return {
     getPatients, savePatients, addPatient, updatePatient, deletePatient, getPatientById,

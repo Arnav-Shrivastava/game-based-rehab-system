@@ -9,6 +9,9 @@ import { GameClock, coverView } from '../core/metrics.js';
 import { personalBest, headline } from '../core/progress.js';
 import { Tracker, seen } from './tracker.js';
 import { FIELDS } from './registry.js';
+import { Recorder } from '../core/recorder.js';
+import { analyse, compact } from '../core/analyse.js';
+import { Traces } from '../traces.js';
 
 const PRACTICE_SECONDS = 20;
 const SAFETY_LIMIT_SECONDS = 600;
@@ -113,6 +116,7 @@ export class Runner {
     this.overlay(h('div', { class: 'panel' }, h('h2', {}, 'Starting the camera'),
       h('p', {}, 'Loading movement tracking. This can take a few seconds.')));
     this.tracker = new Tracker($('cam'));
+    this.tracker.onSample = s => this.record(s);
     await this.tracker.start(this.game.camera);
     if (this.phase === 'closed') { this.tracker.stop(); throw new Aborted(); }
     $('cam').hidden = false;
@@ -186,6 +190,14 @@ export class Runner {
     };
   }
 
+  /** Called for every tracker frame. Records only real play: not practice, not while paused. */
+  record(s) {
+    if (!this.rec || this.phase !== 'play' || this.paused) return;
+    this.rec.add(this.clock.now, s);
+    const b = this.tracker?.brightness;
+    if (b != null) this.brightMin = Math.min(this.brightMin ?? 255, b);
+  }
+
   /* ---------- playing ---------- */
   makeGame(practice) {
     const self = this;
@@ -199,6 +211,8 @@ export class Runner {
       count: t => { $('hud-count').textContent = t; },
       progress: f => { $('hud-fill').style.width = Math.round(100 * Math.min(1, Math.max(0, f))) + '%'; },
       finish: () => this.endPlay?.('done'),
+      /** A game calls this at the start and end of each repetition so the recording can be cut up. */
+      mark: (type, data) => this.rec?.mark(this.clock.now, type, data),
     };
     return this.module.create(this.ctx);
   }
@@ -222,6 +236,8 @@ export class Runner {
   play(practice) {
     this.phase = practice ? 'practice' : 'play';
     this.clock = new GameClock();
+    this.rec = !practice && this.usesCamera && this.game.camera === 'pose' && this.settings.recordMovement !== false ? new Recorder() : null;
+    this.brightMin = null;
     const game = this.current = this.makeGame(practice);
     const timed = practice || !!this.options.minutes;
     const limit = practice ? PRACTICE_SECONDS : this.options.minutes ? this.options.minutes * 60 : SAFETY_LIMIT_SECONDS;
@@ -315,6 +331,20 @@ export class Runner {
     const seconds = this.clock.now / 1000;
     const r = game.result();
     game.end?.();
+    // Movement measures. A failure here must never lose the session, so it is caught.
+    let trace = null, moved = {};
+    if (this.rec && this.rec.length >= 8) {
+      try {
+        trace = this.rec.finish({ game: this.game.id, gameType: this.game.gameType, side: this.options.side ?? null, trackerFps: this.tracker?.fps ? Math.round(this.tracker.fps) : null });
+        const a = analyse(trace, this.game.id, { needs: this.game.needs, brightnessMin: this.brightMin });
+        moved = { ...a.summary, reps: a.reps.map(compact), quality: a.quality };
+        if (!a.reps.length) delete moved.reps;
+      } catch (e) {
+        console.error('Movement analysis failed', e);
+        trace = null;
+      }
+    }
+    this.rec = null;
     $('layer').replaceChildren();
     this.current = null;
     this.tracker?.stop();
@@ -333,7 +363,7 @@ export class Runner {
       cameraCheck: this.usesCamera ? (this.cameraOk ? 'passed' : 'skipped') : undefined,
       targetSize: o.size, speed: o.speed, count: o.count, rounds: o.rounds, posture: o.posture, side: o.side,
       inputMode: this.game.id === 'trace' ? o.input : undefined,
-      ...comfort, ...r.extra,
+      ...comfort, ...r.extra, ...moved,
     };
     const earlier = Storage.getSessionsForPatient(this.patient.id);
     let session;
@@ -344,6 +374,11 @@ export class Runner {
       });
     } catch (e) {
       return this.showError('The result could not be saved (' + e.message + '). Make a backup in Settings and free some space.');
+    }
+    if (trace) {
+      Traces.put({ ...trace, sessionId: session.id, patientId: this.patient.id })
+        .then(() => Storage.updateSession(session.id, { hasTrace: true }))
+        .catch(e => UI.showToast('The movement recording could not be saved (' + e.message + '). The session result is saved.', 'error', 6000));
     }
     this.showResult(session, personalBest(session, earlier), reason);
   }
@@ -384,6 +419,7 @@ export class Runner {
       h('h2', {}, reason === 'done' ? 'Well done!' : 'Session ended'),
       value != null && h('div', { class: 'big-result' }, h('strong', {}, `${value}${b.unit}`), h('span', {}, b.label)),
       h('p', { class: pb?.isBest ? 'good-line' : '' }, line),
+      s.quality && !s.quality.ok && h('p', { class: 'caution' }, 'Tracking was not ideal: ' + s.quality.issues.join('; ') + '. Movement numbers for this session may be less reliable.'),
       h('details', {}, h('summary', {}, 'Details for the therapist'),
         h('table', { class: 'table' }, h('tbody', {}, rows.map(([k, v]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', {}, v))))),
         notes),

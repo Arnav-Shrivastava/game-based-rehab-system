@@ -12,7 +12,7 @@ const COLORS = { left: '#2667c9', right: '#1e9e5a' };
 
 export function create(ctx) {
   const L = LEVEL[ctx.difficulty], pace = PACE[ctx.options.speed] || 1;
-  let pair = null, nextAt = 600, correct = 0, wrong = 0, retries = 0;
+  let pid = 0, pair = null, nextAt = 600, correct = 0, wrong = 0, retries = 0;
   const gaps = [], times = [];
   const radius = () => RADIUS[ctx.options.size || 'medium'] * ctx.size.h;
 
@@ -26,7 +26,8 @@ export function create(ctx) {
       const { g } = ctx, r = radius(), p = ctx.sample?.pose, v = ctx.view, life = L.life * pace * 1000;
       if (!pair && now >= nextAt) {
         const spot = side => ({ ...reachableSpot(ctx, side, L.reach, r), at: null });
-        pair = { born: now, left: spot('left'), right: spot('right') };
+        pair = { id: ++pid, born: now, left: spot('left'), right: spot('right') };
+        ctx.mark('pair', { id: pid });
       }
       for (const side of ['left', 'right']) {
         const hp = v && p ? handPoint(p, side) : null;
@@ -43,6 +44,7 @@ export function create(ctx) {
       const { left, right } = pair;
       if (left.at != null && right.at != null && Math.abs(left.at - right.at) <= L.window) {
         correct++;
+        ctx.mark('done', { id: pair.id });
         gaps.push(Math.abs(left.at - right.at));
         times.push(Math.max(left.at, right.at) - pair.born);
         ctx.sounds.correct();

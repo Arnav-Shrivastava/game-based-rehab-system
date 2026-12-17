@@ -4,7 +4,21 @@
  */
 const BASE = new URL('../../vendor/mediapipe/', import.meta.url).href;
 const FILES = { wasmLoaderPath: BASE + 'wasm/vision_wasm_internal.js', wasmBinaryPath: BASE + 'wasm/vision_wasm_internal.wasm' };
-const POSE = { nose: 0, lsh: 11, rsh: 12, lel: 13, rel: 14, lwr: 15, rwr: 16, lidx: 19, ridx: 20, lhip: 23, rhip: 24 };
+export const POSE = { nose: 0, lsh: 11, rsh: 12, lel: 13, rel: 14, lwr: 15, rwr: 16, lidx: 19, ridx: 20, lhip: 23, rhip: 24, lkn: 25, rkn: 26, lan: 27, ran: 28 };
+
+/** Maps MediaPipe landmarks (0-1) to our named points in camera pixels. `world` (metres, hip-centred) is optional. */
+export function poseFromLandmarks(marks, w, h, world) {
+  const out = { pose: {}, world: null };
+  for (const k in POSE) {
+    const l = marks[POSE[k]];
+    out.pose[k] = { x: l.x * w, y: l.y * h, v: l.visibility ?? 1 };
+  }
+  if (world) {
+    out.world = {};
+    for (const k in POSE) { const l = world[POSE[k]]; out.world[k] = { x: l.x, y: l.y, z: l.z, v: l.visibility ?? 1 }; }
+  }
+  return out;
+}
 
 export class TrackerError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -17,7 +31,7 @@ const CAMERA_ERRORS = {
 };
 
 export class Tracker {
-  constructor(video) { this.video = video; this.latest = null; this.brightness = null; this.onSample = null; }
+  constructor(video) { this.video = video; this.latest = null; this.brightness = null; this.onSample = null; this.fps = null; }
 
   async start(mode) {
     this.mode = mode;
@@ -63,6 +77,11 @@ export class Tracker {
     if (v.readyState >= 2 && v.currentTime !== this.lastTime) {
       this.lastTime = v.currentTime;
       const t = performance.now();
+      if (this.lastDetect != null && t > this.lastDetect) {
+        const f = 1000 / (t - this.lastDetect);
+        this.fps = this.fps == null ? f : this.fps * 0.9 + f * 0.1; // smoothed frames per second the tracker really delivers
+      }
+      this.lastDetect = t;
       try {
         this.latest = this.#read(this.task.detectForVideo(v, t), t);
         this.onSample?.(this.latest);
@@ -82,11 +101,12 @@ export class Tracker {
       const p = marks.map(px);
       s.hand = {
         side: result.handedness?.[0]?.[0]?.categoryName === 'Left' ? 'left' : 'right',
-        tip: p[8], palm: Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y),
+        tip: p[8], thumb: p[4], palm: Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y),
       };
     } else {
-      s.pose = {};
-      for (const k in POSE) s.pose[k] = px(marks[POSE[k]]);
+      const m = poseFromLandmarks(marks, w, h, result.worldLandmarks?.[0]);
+      s.pose = m.pose;
+      s.world = m.world;
     }
     return s;
   }
@@ -109,6 +129,7 @@ export class Tracker {
     this.task?.close();
     this.task = null;
     this.latest = null;
+    this.lastDetect = null;
   }
 }
 

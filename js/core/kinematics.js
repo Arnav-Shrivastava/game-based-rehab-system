@@ -1,0 +1,185 @@
+/**
+ * Movement-quality measures for one repetition and for a whole session.
+ * Pure functions. A "frame" is { t, pose } with t in game-clock ms and pose as the tracker gives it:
+ * { lsh: {x, y, v}, ... } in unmirrored image pixels, so the person's LEFT is on the image's right.
+ * Hand and body distances are divided by a body scale (shoulder width from the front, trunk length from
+ * the side), so numbers do not depend on the screen or camera distance. See METRICS.md for every formula.
+ */
+import { mean, percentile, round, symmetry, shoulderAngle, elbowAngle, trunkLean, dist, mid } from './metrics.js';
+import { resample, longestRun, lowpass, derivative, speedOf, sparc, countPeaks, pathRatio, slope } from './signal.js';
+
+export const HZ = 30;          // grid the analysis runs on
+const VIS = 0.5;               // same visibility cut-off as the tracker
+const CUT = 6;                 // low-pass cut-off in Hz for reaching movements
+const MAX_PAUSE = 0.35;        // seconds; a longer stop starts a new movement
+const SIDE = { left: 'l', right: 'r' };
+const ok = (p, ...ks) => !!p && ks.every(k => p[k] && p[k].v >= VIS);
+const median = xs => percentile(xs.filter(x => x != null), 50);
+
+export function bodyScale(p, view = 'front') {
+  if (view === 'side') return ok(p, 'lsh', 'rsh', 'lhip', 'rhip') ? dist(mid(p.lsh, p.rsh), mid(p.lhip, p.rhip)) : null;
+  return ok(p, 'lsh', 'rsh') ? dist(p.lsh, p.rsh) : null;
+}
+
+/** Frames whose time lies in [t0, t1]. */
+export const slice = (frames, t0, t1) => frames.filter(f => f.t >= t0 && f.t <= t1);
+
+/** Pairs start and end markers (same id) into time windows. Unfinished starts are dropped. */
+export function windowsFromMarkers(markers, startType, endType, key = 'id') {
+  const open = new Map(), out = [];
+  for (const m of markers) {
+    const id = m.data?.[key];
+    if (m.type === startType) open.set(id, m);
+    else if (m.type === endType && open.has(id)) {
+      const s = open.get(id);
+      open.delete(id);
+      out.push({ t0: s.t, t1: m.t, start: s.data || {}, end: m.data || {} });
+    }
+  }
+  return out;
+}
+
+/** Where a hand is relative to its shoulder: direction (0 = straight out, 90 = up, -90 = down) and distance in body scale. */
+export function reachDirection(p, side, view = 'front') {
+  const c = SIDE[side], sc = bodyScale(p, view);
+  if (!sc || !ok(p, c + 'sh', c + 'wr', 'lsh', 'rsh')) return null;
+  const out = Math.sign(p[c + 'sh'].x - mid(p.lsh, p.rsh).x) || 1;
+  const ox = (p[c + 'wr'].x - p[c + 'sh'].x) * out, oy = -(p[c + 'wr'].y - p[c + 'sh'].y);
+  return { dir: round(Math.atan2(oy, ox) * 180 / Math.PI, 0), dist: round(Math.hypot(ox, oy) / sc, 2) };
+}
+
+const series = (frames, fn) => frames.map(f => { const v = fn(f.pose); return v == null || !Number.isFinite(v) ? null : v; });
+
+/** Smooths the longest gap-free stretch of a series; null outside it. */
+function clean(ts, vs) {
+  const r = resample(ts, vs, HZ), [a, b] = longestRun(r.v);
+  if (b - a < 8) return null;
+  return { t0: r.t0 + a * 1000 / HZ, v: lowpass(r.v.slice(a, b), HZ, CUT) };
+}
+
+/**
+ * Measures one repetition of an arm movement.
+ * o: { side: 'left'|'right', view: 'front'|'side' }.
+ * Every number is null when the data cannot support it, never 0.
+ */
+export function repMetrics(frames, o) {
+  const c = SIDE[o.side], view = o.view || 'front', n = frames.length;
+  const empty = { side: o.side, ok: false, flags: [], rom: null, peakAngle: null, minAngle: null, elbowMin: null, elbowMax: null, peakAngSpeed: null,
+    moveTime: null, peakSpeed: null, velPeaks: null, sparc: null, pathRatio: null, trunkLean: null, trunkShift: null, latency: null, fps: null, visiblePct: null };
+  if (n < 8) return { ...empty, flags: ['too few frames'] };
+  const ts = frames.map(f => f.t), span = (ts[n - 1] - ts[0]) / 1000;
+  const fps = span > 0 ? (n - 1) / span : null;
+  const need = [c + 'sh', c + 'el', c + 'wr', c + 'hip', 'lsh', 'rsh'];
+  const visiblePct = Math.round(100 * frames.filter(f => ok(f.pose, ...need)).length / n);
+  const res = { ...empty, fps: round(fps, 0), visiblePct };
+
+  const scales = frames.map(f => bodyScale(f.pose, view)).filter(x => x);
+  const sc = median(scales);
+  if (!sc) return { ...res, flags: ['body not in view'] };
+
+  // Joint angles over the whole repetition.
+  const ang = clean(ts, series(frames, p => ok(p, c + 'sh', c + 'el', c + 'hip') ? shoulderAngle(p[c + 'sh'], p[c + 'el'], p[c + 'hip']) : null));
+  if (ang) {
+    res.peakAngle = round(Math.max(...ang.v), 0);
+    res.minAngle = round(Math.min(...ang.v), 0);
+    res.rom = round(Math.max(...ang.v) - Math.min(...ang.v), 0);
+    res.peakAngSpeed = round(Math.max(...derivative(ang.v, HZ).map(Math.abs)), 0);
+  }
+  const elb = clean(ts, series(frames, p => ok(p, c + 'sh', c + 'el', c + 'wr') ? elbowAngle(p[c + 'sh'], p[c + 'el'], p[c + 'wr']) : null));
+  if (elb) { res.elbowMin = round(Math.min(...elb.v), 0); res.elbowMax = round(Math.max(...elb.v), 0); }
+
+  // Hand path relative to its own shoulder.
+  const hx = clean(ts, series(frames, p => ok(p, c + 'sh', c + 'wr') ? (p[c + 'wr'].x - p[c + 'sh'].x) / sc : null));
+  const hy = clean(ts, series(frames, p => ok(p, c + 'sh', c + 'wr') ? (p[c + 'wr'].y - p[c + 'sh'].y) / sc : null));
+  if (hx && hy) {
+    const a = Math.max(hx.t0, hy.t0), len = Math.min(hx.t0 + hx.v.length * 1000 / HZ, hy.t0 + hy.v.length * 1000 / HZ);
+    const m = Math.floor((len - a) * HZ / 1000);
+    const ox = Math.round((a - hx.t0) * HZ / 1000), oy = Math.round((a - hy.t0) * HZ / 1000);
+    if (m >= 8) {
+      const xs = hx.v.slice(ox, ox + m), ys = hy.v.slice(oy, oy + m), sp = speedOf(xs, ys, HZ), top = Math.max(...sp);
+      // The movement is the stretch where the hand is faster than 10% of its top speed. Short stops inside it
+      // (stop-start movements) stay in; a pause longer than MAX_PAUSE splits it, and the part holding the top speed is measured.
+      // So the tail of the previous movement, or a rest before it, is not counted as part of this one.
+      const thr = 0.1 * top, pk = sp.indexOf(top), bursts = [];
+      for (let i = 0, s = -1; i <= sp.length; i++) {
+        const up = i < sp.length && sp[i] > thr;
+        if (up && s < 0) s = i;
+        if (!up && s >= 0) { bursts.push([s, i - 1]); s = -1; }
+      }
+      const merged = [];
+      for (const b of bursts) {
+        const last = merged[merged.length - 1];
+        if (last && b[0] - last[1] - 1 <= MAX_PAUSE * HZ) last[1] = b[1]; else merged.push([...b]);
+      }
+      const [on, off] = merged.find(b => pk >= b[0] && pk <= b[1]) || [pk, pk];
+      const win = sp.slice(on, off + 1);
+      if (top > 0 && win.length >= 4) {
+        res.moveTime = round((off - on + 1) / HZ, 2);
+        res.peakSpeed = round(top, 2);
+        res.velPeaks = countPeaks([0, ...win, 0]); // zero edges: a reach that ends at full speed (a touch) still has its peak
+        res.sparc = round(sparc(win, HZ), 2);
+        res.pathRatio = round(pathRatio(xs.slice(on, off + 1), ys.slice(on, off + 1)), 2);
+        res.latency = Math.round(a + on * 1000 / HZ - ts[0]);
+      }
+    }
+  }
+
+  // Body movement during the repetition (a sign of compensating).
+  const leans = frames.filter(f => ok(f.pose, 'lsh', 'rsh', 'lhip', 'rhip')).map(f => trunkLean(f.pose));
+  if (leans.length >= 5) {
+    const start = median(leans.slice(0, 5));
+    res.trunkLean = round(Math.max(...leans.map(l => Math.abs(l - start))), 1);
+  }
+  const shiftX = frames.filter(f => ok(f.pose, 'lsh', 'rsh')).map(f => mid(f.pose.lsh, f.pose.rsh).x / sc);
+  if (shiftX.length >= 5) res.trunkShift = round(Math.max(...shiftX) - Math.min(...shiftX), 2);
+
+  if (fps != null && fps < 10) res.flags.push('low frame rate');
+  if (visiblePct < 70) res.flags.push('body often out of view');
+  if (res.peakSpeed == null) res.flags.push('no clear movement');
+  res.ok = res.flags.length === 0;
+  return res;
+}
+
+/** Summary of many repetitions (only clean ones count). Keys are flat so the Progress table can show them. */
+export function sessionSummary(reps) {
+  const good = reps.filter(r => r.ok);
+  const col = (k, list = good) => list.map(r => r[k]).filter(v => v != null);
+  const avg = (k, d = 1) => round(mean(col(k)), d);
+  const third = k => {
+    const v = col(k);
+    if (good.length < 6 || v.length < 6) return null;
+    const t = Math.floor(v.length / 3), a = mean(v.slice(0, t)), b = mean(v.slice(-t));
+    return a ? Math.round(100 * (b - a) / Math.abs(a)) : null;
+  };
+  const sideAvg = (side, k) => round(mean(col(k, good.filter(r => r.side === side))), 1);
+  const rl = sideAvg('left', 'rom'), rr = sideAvg('right', 'rom');
+  const trunk = col('trunkLean');
+  return {
+    repsGood: good.length, repsTotal: reps.length,
+    romMean: avg('rom', 0), moveTimeMean: avg('moveTime', 2), peakSpeedMean: avg('peakSpeed', 2),
+    sparcMean: avg('sparc', 2), velPeaksMean: avg('velPeaks', 1), pathRatioMean: avg('pathRatio', 2),
+    trunkDispMax: trunk.length ? Math.max(...trunk) : null,
+    fatigueRomPct: third('rom'), fatigueSpeedPct: third('peakSpeed'),
+    romLeft: rl, romRight: rr, romSymmetry: symmetry(rl, rr),
+  };
+}
+
+/** Data-quality record for a whole recording. */
+export function sessionQuality(frames, { needs = [], brightnessMin = null, width = null } = {}) {
+  const n = frames.length;
+  if (n < 2) return { ok: false, issues: ['no movement recorded'], fps: null, visiblePct: null, tiltDeg: null, distancePct: null, brightness: round(brightnessMin, 0) };
+  const span = (frames[n - 1].t - frames[0].t) / 1000, fps = span > 0 ? (n - 1) / span : null;
+  const keys = needs.length ? needs : ['lsh', 'rsh'];
+  const visiblePct = Math.round(100 * frames.filter(f => ok(f.pose, ...keys)).length / n);
+  const tilts = frames.filter(f => ok(f.pose, 'lsh', 'rsh')).map(f => Math.atan2(f.pose.rsh.y - f.pose.lsh.y, Math.abs(f.pose.rsh.x - f.pose.lsh.x)) * 180 / Math.PI);
+  const tiltDeg = tilts.length ? round(median(tilts), 1) : null;
+  const widths = frames.filter(f => ok(f.pose, 'lsh', 'rsh')).map(f => dist(f.pose.lsh, f.pose.rsh));
+  const distancePct = widths.length && width ? Math.round(100 * median(widths) / width) : null;
+  const issues = [];
+  if (fps != null && fps < 12) issues.push(`low frame rate (${Math.round(fps)} per second)`);
+  if (visiblePct < 80) issues.push(`body often out of view (${visiblePct}% visible)`);
+  if (brightnessMin != null && brightnessMin < 50) issues.push('low light');
+  if (tiltDeg != null && Math.abs(tiltDeg) > 8) issues.push(`camera tilted (${tiltDeg} degrees)`);
+  if (distancePct != null && (distancePct < 8 || distancePct > 40)) issues.push(distancePct < 8 ? 'too far from the camera' : 'too close to the camera');
+  return { ok: issues.length === 0, issues, fps: round(fps, 0), visiblePct, tiltDeg, distancePct, brightness: round(brightnessMin, 0) };
+}

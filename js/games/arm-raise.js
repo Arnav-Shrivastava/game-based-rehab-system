@@ -10,7 +10,7 @@ export function create(ctx) {
   const side = ctx.options.side, c = SIDES[side], reps = ctx.options.reps || 6, [lo, hi] = LEVEL[ctx.difficulty];
   const keys = [c + 'sh', c + 'el', c + 'hip', 'lsh', 'rsh', 'lhip', 'rhip'];
   const angleOf = p => seen(p, ...keys) ? shoulderAngle(p[c + 'sh'], p[c + 'el'], p[c + 'hip']) : null;
-  let done = 0, correct = 0, wrong = 0, state = 'lower', target = 60, born = 0, heldSince = null, peak = 0, angle = 0, ease = 1;
+  let rid = 0, done = 0, correct = 0, wrong = 0, state = 'lower', target = 60, born = 0, heldSince = null, peak = 0, angle = 0, ease = 1;
   const peaks = [], all = [], repTimes = [], leans = [];
   const pick = new Image();
   pick.src = new URL('../../vendor/twemoji/1f34e.svg', import.meta.url).href;
@@ -19,12 +19,14 @@ export function create(ctx) {
     const max = clamp(ctx.cal.maxAngle ?? 90, 35, 180);
     target = Math.max(REST_ANGLE + 5, max * (lo + Math.random() * (hi - lo)) * ease);
     state = 'raise';
+    ctx.mark('rep-start', { id: ++rid, side });
     born = now;
     heldSince = null;
     peak = 0;
     ctx.say(`Raise your ${side} arm to the fruit.`, done < 2);
   }
   function finishRep(now, ok) {
+    ctx.mark('rep-end', { id: rid, ok });
     if (peak) peaks.push(peak);
     if (ok) {
       correct++;

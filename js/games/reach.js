@@ -13,7 +13,7 @@ const COLORS = ['#2667c9', '#1e9e5a', '#c8352b'];
 export function create(ctx) {
   const L = LEVEL[ctx.difficulty], pace = PACE[ctx.options.speed] || 1;
   const only = ctx.options.side !== 'both' ? ctx.options.side : null;
-  let targets = [], nextSpawn = 400, correct = 0, wrong = 0, other = 0, touchingOther = false;
+  let tid = 0, targets = [], nextSpawn = 400, correct = 0, wrong = 0, other = 0, touchingOther = false;
   const times = [], reaches = { left: [], right: [] }, hits = { left: 0, right: 0 }, elbows = [], leans = [];
   const radius = () => RADIUS[ctx.options.size || 'medium'] * ctx.size.h;
 
@@ -34,7 +34,8 @@ export function create(ctx) {
       }
       if (now >= nextSpawn && targets.length < L.max) {
         const side = only || (Math.random() < 0.5 ? 'left' : 'right');
-        targets.push({ ...reachableSpot(ctx, side, L.reach, r), born: now, color: COLORS[Math.floor(Math.random() * 3)] });
+        targets.push({ ...reachableSpot(ctx, side, L.reach, r), born: now, color: COLORS[Math.floor(Math.random() * 3)], id: ++tid });
+        ctx.mark('target', { id: tid, side });
         nextSpawn = now + L.gap * pace * 1000;
       }
       const life = L.life * pace * 1000;
@@ -54,6 +55,7 @@ export function create(ctx) {
           targets.splice(targets.indexOf(hit), 1);
           correct++;
           hits[side]++;
+          ctx.mark('hit', { id: hit.id, side });
           times.push(now - hit.born);
           ctx.sounds.pop();
           const c = SIDES[side];

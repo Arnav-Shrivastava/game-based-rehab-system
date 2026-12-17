@@ -1,0 +1,54 @@
+/**
+ * Test helper, not part of the app. Replaces the camera tracker with a simulated person so the real
+ * game flow (camera check, calibration, play, save) can be run in a browser without a webcam.
+ * The scenario is chosen with window.__scenario: 'raise' (right arm raised sideways, 5 s cycles) or 'reach' (right hand sweeping).
+ */
+import { Tracker, POSE } from '../../js/games/tracker.js';
+
+const W = 640, H = 480;
+const P = (x, y) => ({ x, y, v: 1 });
+const mj = t => { t = Math.min(1, Math.max(0, t)); return 10 * t ** 3 - 15 * t ** 4 + 6 * t ** 5; };
+
+/** Arm angle (degrees from the trunk) at time t seconds, in a 5 s cycle: up, hold, down, rest. */
+export function raiseAngle(t) {
+  const c = t % 5;
+  if (c < 1.5) return 100 * mj(c / 1.5);
+  if (c < 3) return 100;
+  if (c < 4.5) return 100 * (1 - mj((c - 3) / 1.5));
+  return 0;
+}
+
+export function skeleton(t, scenario = window.__scenario || 'raise') {
+  const sh = { l: P(400, 200), r: P(240, 200) }, hip = { l: P(400, 400), r: P(240, 400) };
+  const pose = { nose: P(320, 120), lsh: sh.l, rsh: sh.r, lhip: hip.l, rhip: hip.r,
+    lel: P(400, 310), lwr: P(400, 410), lidx: P(400, 425), lkn: P(400, 520), rkn: P(240, 520), lan: P(400, 600), ran: P(240, 600) };
+  let wrist;
+  if (scenario === 'reach') {
+    const a = (-20 + 55 * Math.sin(1.1 * t)) * Math.PI / 180, R = 140 + 50 * Math.sin(0.7 * t);
+    wrist = P(sh.r.x - R * Math.cos(a), sh.r.y + R * Math.sin(a));
+    pose.rel = P((sh.r.x + wrist.x) / 2, (sh.r.y + wrist.y) / 2 + 10);
+  } else {
+    const th = raiseAngle(t) * Math.PI / 180;
+    pose.rel = P(sh.r.x - 110 * Math.sin(th), sh.r.y + 110 * Math.cos(th));
+    wrist = P(pose.rel.x - 100 * Math.sin(th), pose.rel.y + 100 * Math.cos(th));
+  }
+  pose.rwr = wrist;
+  pose.ridx = P(wrist.x - 8, wrist.y);
+  return pose;
+}
+
+Tracker.prototype.start = async function start(mode) {
+  this.mode = mode;
+  this.stopped = false;
+  this.brightness = 120;
+  this.fps = 30;
+  const t0 = performance.now();
+  this.timer = setInterval(() => {
+    const now = performance.now();
+    this.latest = { t: now, w: W, h: H, pose: skeleton((now - t0) / 1000), world: null, hand: null };
+    this.onSample?.(this.latest);
+  }, 1000 / 30);
+};
+const realStop = Tracker.prototype.stop;
+Tracker.prototype.stop = function stop() { clearInterval(this.timer); this.stopped = true; this.latest = null; if (this.video) this.video.srcObject = null; };
+void realStop; void POSE;
