@@ -1,6 +1,6 @@
 /**
  * End-to-end check in headless Chrome, with a simulated person (see fake-tracker.js).
- * Usage: node tests/browser/run-e2e.mjs [raise|reach] [more...]
+ * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|validate] [more...]
  * Needs Chrome and Node 22. Starts its own tiny web server. Exits with 1 if anything fails.
  * Optional: CHROME=path to chrome.exe, E2E_TMP=folder for Chrome's temporary profile.
  */
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => fs.existsSync(p));
@@ -71,6 +71,65 @@ const SETUP = (scenario) => `(() => {
   window.name = '';
 })()`;
 
+
+/** The angle validation page: a simulated volunteer holds set angles, the "observer" types the true value, the app reads 2 degrees high. */
+async function validateScenario() {
+  const waitFor = async (expr, ms, what) => { for (let t = 0; t < ms; t += 250) { if (await run(expr)) return true; await sleep(250); } console.log('  (timed out waiting for ' + what + ')'); return false; };
+  const shot = async name => { if (process.env.E2E_SHOTS) { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(process.env.E2E_SHOTS, name), Buffer.from(r.result.data, 'base64')); } };
+  const click = text => run(`(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === ${JSON.stringify(text)} && !x.disabled); if (b) b.click(); return !!b; })()`);
+  await go(`${base}/index.html`);
+  await run(`localStorage.clear(); localStorage.setItem('cognicare_settings', JSON.stringify({ researchMode: true, enableSound: false, enableVoice: false })); true`);
+  await go(`${base}/tests/browser/validate-fake.html`);
+  await run(`window.__scenario = 'validate'; true`);
+  check(await waitFor(`document.body.innerText.includes('New participant')`, 8000, 'the setup screen'), 'the validation page opens with Research mode on');
+  await shot('validate-setup.png');
+  await run(`document.querySelectorAll('.val-checks input').forEach(i => { i.checked = i.value !== 'flexion'; }); document.querySelector('select[aria-label="Holds per angle"]').value = '1'; true`);
+  check(await click('Start with the camera'), 'a participant is created and the camera starts');
+  check(await waitFor(`!!document.querySelector('.val-target')`, 8000, 'the first target'), 'the first target angle is shown');
+  await sleep(800); await shot('validate-ready.png');
+  const feed = () => run(`(() => { const t = document.querySelector('.val-target'); const txt = document.querySelector('.val-card').innerText;
+    window.__fakeSide = /Left arm/.test(txt) ? 'left' : 'right'; const target = parseInt(t.textContent, 10), elbow = /Elbow bend/.test(txt);
+    window.__fakeArm = elbow ? 0 : target + 2; window.__fakeFlex = elbow ? target + 2 : 0; return { target, elbow, txt }; })()`);
+
+  // a wobbling arm must be refused and nothing saved
+  await feed(); await run(`window.__fakeWobble = true; true`);
+  await click('Start hold');
+  await sleep(5000); await shot('validate-hold.png');
+  check(await waitFor(`document.body.innerText.includes('That hold was not used')`, 14000, 'the refusal'), 'a hold with a shaking arm is refused');
+  check(JSON.parse(await run(`localStorage.getItem('cognicare_validation')`) || '{"trials":[]}').trials.length === 0, 'a refused hold saves nothing');
+  await run(`window.__fakeWobble = false; true`); await click('Try again');
+
+  let blind = true, ok = 0;
+  for (let i = 0; i < 16; i++) {
+    if (!await waitFor(`!!document.querySelector('.val-target')`, 8000, 'a target')) break;
+    const { target } = await feed();
+    await click('Start hold');
+    if (!await waitFor(`!!document.querySelector('input[type=number]')`, 16000, 'the reading box')) break;
+    const text = await run(`document.body.innerText`);
+    if (new RegExp(`(^|[^0-9.])${target + 2}([^0-9]|$)`).test(text)) blind = false;
+    await run(`(() => { const i = document.querySelector('input[type=number]'); i.value = ${target}; return true; })()`);
+    await click('Save reading'); ok++;
+  }
+  check(ok === 16, `all 16 readings were collected (${ok})`);
+  check(blind, "the app's own angle was never shown while collecting");
+  check(await waitFor(`document.body.innerText.includes('All readings done')`, 6000, 'the finish screen'), 'the finish screen appears');
+  const store = JSON.parse(await run(`localStorage.getItem('cognicare_validation')`));
+  check(store.trials.length === 16, `16 readings stored (${store.trials.length})`);
+  const diffs = store.trials.map(t => t.a2 - t.reference);
+  check(diffs.every(Number.isFinite) && Math.abs(diffs.reduce((a, b) => a + b, 0) / diffs.length - 2) < 0.4, `the app read 2 degrees high, as simulated (mean difference ${(diffs.reduce((a, b) => a + b, 0) / diffs.length).toFixed(2)})`);
+  check(store.trials.every(t => t.fps >= 10 && t.visiblePct === 100 && t.code === 'V01' && t.sd2 < 1), 'each reading has frame rate, visibility and steadiness recorded');
+  check(new Set(store.trials.map(t => t.test)).size === 2, 'both tests were run (shoulder sideways and elbow bend)');
+
+  // page -> CSV -> analysis
+  const { trialsToCsv } = await import(pathToFileURL(path.join(ROOT, 'js/core/validation.js')).href);
+  const { parseCsv, buildReport } = await import(pathToFileURL(path.join(ROOT, 'tools/analyse_agreement.mjs')).href);
+  const md = buildReport(parseCsv(trialsToCsv(store.trials)), 'e2e.csv'), all = md.split('\n').find(l => l.startsWith('| All |'));
+  check(!!all && Math.abs(Number(all.split('|')[4].trim().split(' ')[0]) - 2) < 0.4, 'the exported CSV goes through the analysis script and shows the 2 degree bias');
+  await click('Finish');
+  check(await waitFor(`document.body.innerText.includes('So far: 16 readings')`, 4000, 'the summary'), 'the setup screen shows the running summary');
+  check(problems.length === 0, 'no errors in the browser console' + (problems.length ? ': ' + problems.slice(0, 3).join(' / ') : ''));
+}
+
 for (const scenario of scenarios) {
   console.log(`\nScenario: ${scenario}`);
   problems.length = 0;
@@ -92,6 +151,7 @@ for (const scenario of scenarios) {
     check(r.hand === true, 'hand model loads');
     continue;
   }
+  if (scenario === 'validate') { await validateScenario(); continue; }
   await go(`${base}/index.html`);
   await run(SETUP(scenario));
   await go(`${base}/tests/browser/play-fake.html?game=${scenario}`);

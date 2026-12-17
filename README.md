@@ -18,6 +18,8 @@ Browser games for supervised arm, balance, memory and daily-task practice. A web
 
 **Movement recording (research preview).** The three arm games with a camera (Reach & Pop, Arm Raise, Two-Hand Catch) also record body positions, never video, and work out range of motion, hand speed, smoothness (SPARC), speed peaks, path straightness, body movement while reaching, fatigue and left/right balance for every repetition, with a tracking-quality check. See `METRICS.md`. These are not yet validated against clinical instruments.
 
+**Angle validation (research).** With Research mode on in Settings, `validate.html` collects paired readings (camera angle versus a goniometer or similar) from volunteers, and `node tools/analyse_agreement.mjs readings.csv` turns the exported CSV into an agreement report and Bland-Altman plots. No real data yet.
+
 Easy, medium and hard, or automatic. Optional practice round. Pause and stop at any time, with the reason saved. Optional pain and tiredness questions. Personal best. Arm Raise and Lean & Catch start by measuring the person's own comfortable range.
 
 ## For therapists
@@ -53,7 +55,7 @@ node --test "tests/*.test.mjs"
 Browser check with a simulated person (needs Chrome and Node 22; takes about two minutes):
 
 ```bash
-node tests/browser/run-e2e.mjs raise reach
+node tests/browser/run-e2e.mjs raise reach validate
 ```
 
 ## Structure

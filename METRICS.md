@@ -40,3 +40,16 @@ Frame rate, share of time the needed joints were visible, lowest lighting level,
 - Published MediaPipe accuracy for shoulder and elbow angles is a few degrees to about ten degrees depending on set-up, and worse side-on and at home. Ours is unchecked until the validation study.
 - Landmarks for hidden or blurred limbs can be wrong with high confidence.
 - The reach map and trends are descriptive. No normal ranges are built in.
+
+## Angle validation (research page and analysis script)
+Code: `js/core/validation.js`, `js/pages/validate.js` (page, Research mode only), `js/core/agreement.js`, `tools/analyse_agreement.mjs`. Tests: `tests/validation.test.mjs`, `tests/agreement.test.mjs`, `tests/analysis.test.mjs`. Protocol draft: `Docs/05_Ethics_Aster/` (outside the repo). **No real validation data exist yet**; every number in the tests is made up.
+
+**Angles compared.** Both are in the reference tool's convention. Shoulder (sideways or forward): 0 = arm by the side, 90 = horizontal, measured in the picture as the angle between shoulder-to-hip and shoulder-to-elbow. Elbow: flexion = 180 minus the interior angle, so 0 = straight. The 3D angle uses MediaPipe's world points and is experimental.
+
+**A reading.** The volunteer holds for 5 s; the median over the last 3 s is the app's angle. A hold is refused (and repeated) if the angle's standard deviation exceeds 5 degrees, the joints were seen under 80% of the time, the camera ran under 10 frames per second, or fewer than 12 usable frames were captured. These limits are design choices.
+
+**Blinding.** The app's angle is not shown while collecting. Target angles are shuffled by a rule fixed by the participant code.
+
+**Statistics** (differences are app minus reference). Bias with a 95% interval using the participant as the unit (cluster-robust standard error, t distribution); mean absolute error; share within 5 and 10 degrees; 95% limits of agreement = bias plus or minus 1.96 times the square root of (within-participant plus between-participant variance), from one-way variance components (Bland and Altman 1999); ICC(2,1) absolute agreement (Shrout and Fleiss 1979; the code reproduces their published example 0.29). Reported by test, angle range, reference tool and for 2D and 3D. A statistician should review the method before publication.
+
+**Limits.** Healthy volunteers, short holds, controlled conditions. The reference tool's own error (a few degrees) is inside the differences. Says nothing about patients or clinical usefulness.

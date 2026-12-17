@@ -15,6 +15,7 @@ export const Storage = (() => {
     theme: 'cognicare_theme',
     active: 'cognicare_active_patient',
     nextCode: 'cognicare_next_code',
+    validation: 'cognicare_validation',
   };
 
   function read(key, fallback) {
@@ -146,6 +147,10 @@ export const Storage = (() => {
     localStorage.removeItem(KEYS.active);
   }
 
+  /* ---- Validation readings (research only): kept apart from patient sessions, never in the backup file ---- */
+  const getValidation = () => { const v = read(KEYS.validation, null); return { participants: v?.participants || {}, trials: v?.trials || [] }; };
+  const saveValidation = v => write(KEYS.validation, v);
+
   function generateId() {
     return 'CC' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
   }
@@ -159,6 +164,7 @@ export const Storage = (() => {
     getActivePatient, setActivePatient,
     getSessions, addSession, updateSession, endSession, clearSessions, getSessionsForPatient,
     getSettings, saveSettings, resetSettings,
+    getValidation, saveValidation,
     exportAll, importAll, clearAll, generateId,
   };
 })();

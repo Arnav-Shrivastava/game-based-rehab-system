@@ -1,7 +1,7 @@
 /**
  * Test helper, not part of the app. Replaces the camera tracker with a simulated person so the real
  * game flow (camera check, calibration, play, save) can be run in a browser without a webcam.
- * The scenario is chosen with window.__scenario: 'raise' (right arm raised sideways, 5 s cycles) or 'reach' (right hand sweeping).
+ * The scenario is chosen with window.__scenario: 'raise' (right arm raised sideways, 5 s cycles), 'reach' (right hand sweeping) or 'validate' (an arm held at a set angle).
  */
 import { Tracker, POSE } from '../../js/games/tracker.js';
 
@@ -27,6 +27,15 @@ export function skeleton(t, scenario = window.__scenario || 'raise') {
     const a = (-20 + 55 * Math.sin(1.1 * t)) * Math.PI / 180, R = 140 + 50 * Math.sin(0.7 * t);
     wrist = P(sh.r.x - R * Math.cos(a), sh.r.y + R * Math.sin(a));
     pose.rel = P((sh.r.x + wrist.x) / 2, (sh.r.y + wrist.y) / 2 + 10);
+  } else if (scenario === 'validate') {
+    // the validation page: one arm held at window.__fakeArm degrees (plus window.__fakeFlex of elbow bend); window.__fakeWobble shakes it
+    const arm = (window.__fakeArm ?? 0) + (window.__fakeWobble ? 15 * Math.sin(t * 8) : 0), flex = window.__fakeFlex ?? 0, mine = window.__fakeSide || 'right', RAD = Math.PI / 180;
+    for (const [c, sgn] of [['l', 1], ['r', -1]]) {
+      const th = (c === mine[0] ? arm : 0) * RAD, d = th - (c === mine[0] ? flex : 0) * RAD, s = sh[c];
+      const el = P(s.x + sgn * 110 * Math.sin(th), s.y + 110 * Math.cos(th)), wr = P(el.x + sgn * 100 * Math.sin(d), el.y + 100 * Math.cos(d));
+      Object.assign(pose, { [c + 'el']: el, [c + 'wr']: wr, [c + 'idx']: P(wr.x + sgn * 8, wr.y) });
+    }
+    return pose;
   } else {
     const th = raiseAngle(t) * Math.PI / 180;
     pose.rel = P(sh.r.x - 110 * Math.sin(th), sh.r.y + 110 * Math.cos(th));

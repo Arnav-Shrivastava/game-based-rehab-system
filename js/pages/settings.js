@@ -68,6 +68,7 @@ function render() {
       toggle(s, 'askComfort', 'Ask about pain and tiredness after each game'),
       toggle(s, 'recordMovement', 'Record movement for the therapist', 'Saves body positions (never video) so range, speed and smoothness can be reviewed. Stays on this device.'),
       toggle(s, 'researchMode', 'Research mode', 'Shows patient codes instead of names on screen'),
+      s.researchMode && h('a', { class: 'btn', href: 'validate.html' }, 'Open the angle validation page'),
       h('button', { class: 'btn', onclick: async () => {
         if (!await UI.confirmBox('Reset settings?', 'Display, sound and session settings go back to their defaults.', 'Reset', false)) return;
         Storage.resetSettings();
