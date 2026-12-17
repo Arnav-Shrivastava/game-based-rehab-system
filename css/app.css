@@ -78,6 +78,10 @@ button { cursor: pointer; }
 
 .panel-flat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 1.5rem; }
 .panel-flat > h2 { margin-bottom: 1rem; }
+.panel-flat + .panel-flat, main > .panel-flat { margin-top: 1.25rem; }
+.panel-flat .table-wrap { margin-bottom: 1.25rem; }
+.panel-flat .filters { margin-bottom: 1rem; }
+.panel-flat .no-print > .row { margin-top: .25rem; }
 
 /* home */
 .group { margin-bottom: 2rem; }

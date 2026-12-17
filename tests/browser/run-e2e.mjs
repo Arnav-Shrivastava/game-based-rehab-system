@@ -1,6 +1,6 @@
 /**
  * End-to-end check in headless Chrome, with a simulated person (see fake-tracker.js).
- * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|clinical|assess|elbow|shelf|paddle|sts|rise|validate] [more...]
+ * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|clinical|assess|elbow|shelf|paddle|sts|rise|plan|validate] [more...]
  * Needs Chrome and Node 22. Starts its own tiny web server. Exits with 1 if anything fails.
  * Optional: CHROME=path to chrome.exe, E2E_TMP=folder for Chrome's temporary profile.
  */
@@ -82,6 +82,47 @@ const SETUP = (scenario, extra = {}) => `(() => {
 
 
 /** The angle validation page: a simulated volunteer holds set angles, the "observer" types the true value, the app reads 2 degrees high. */
+async function planScenario() {
+  const waitFor = async (expr, ms, what) => { for (let t = 0; t < ms; t += 250) { if (await run(expr)) return true; await sleep(250); } console.log('  (timed out waiting for ' + what + ')'); return false; };
+  const click = text => run(`(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === ${JSON.stringify(text)} && !x.disabled); if (b) b.click(); return !!b; })()`);
+  const set = (label, value) => run(`(() => { const e = document.querySelector('[aria-label=${JSON.stringify(label)}]'); if (!e) return false; e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  await go(`${base}/index.html`);
+  await run(`localStorage.clear(); localStorage.setItem('cognicare_settings', JSON.stringify({ enableSound: false, enableVoice: false })); localStorage.setItem('cognicare_patients', JSON.stringify([{ id: 'p1', code: 'P01', name: 'Test Person', affectedSide: 'right', createdAt: new Date().toISOString() }])); true`);
+  await go(`${base}/clinic.html`);
+  await run(`(() => { const sel = document.querySelector('select[aria-label="Patient"]') || document.querySelector('.filters select'); sel.value = 'p1'; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  check(await waitFor(`document.body.innerText.includes('Plan for this patient')`, 6000, 'the plan panel'), 'the plan panel shows for a chosen patient');
+  check(await waitFor(`document.body.innerText.includes('Nothing prescribed yet')`, 2000, 'empty plan'), 'a new plan is empty');
+  check(await click('Start the plan') === false, 'Start the plan is disabled when the plan is empty');
+  await set('Target', '90');
+  await run(`(() => { const e = [...document.querySelectorAll('.filters')].at(-2); return true; })()`);
+  check(await click('Add to plan'), 'an item is added to the plan');
+  check(await waitFor(`document.body.innerText.includes('Target 90') && document.body.innerText.includes('Not played yet')`, 3000, 'item row'), 'the item shows its target and "Not played yet"');
+  const saved = JSON.parse(await run(`localStorage.getItem('cognicare_patients')`))[0];
+  check(saved.prescription?.length === 1 && saved.prescription[0].target === 90 && saved.prescription[0].side === 'right', `the plan is saved on the patient, arm defaulting to the affected side (${JSON.stringify(saved.prescription)})`);
+  // a finished session at 95 degrees makes the target "reached"
+  await run(`(() => { const s = JSON.parse(localStorage.getItem('cognicare_sessions') || '[]'); s.push({ id: 's1', patientId: 'p1', schemaVersion: 2, gameType: 'movement-arm-raise', difficulty: 'medium', completed: true, side: ${JSON.stringify(saved.prescription[0].side)}, peakAngle: 95, date: new Date().toISOString() }); localStorage.setItem('cognicare_sessions', JSON.stringify(s)); return true; })()`);
+  await go(`${base}/clinic.html`);
+  await run(`(() => { const sel = document.querySelector('.filters select'); sel.value = 'p1'; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  check(await waitFor(`document.body.innerText.includes('target reached')`, 6000, 'target reached'), 'a session past the target shows "target reached"');
+  // clinician score
+  await set('Scale', 'Berg Balance Scale'); await set('Value', '41');
+  check(await click('Add score'), 'a clinical score is added');
+  check(await waitFor(`document.body.innerText.includes('Berg Balance Scale') && document.body.innerText.includes('41')`, 3000, 'score row'), 'the score is listed');
+  if (process.env.E2E_SHOTS) { await send('Emulation.setDeviceMetricsOverride', { width: 1250, height: 2200, deviceScaleFactor: 1, mobile: false }); const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(process.env.E2E_SHOTS, 'clinic-plan.png'), Buffer.from(r.result.data, 'base64')); }
+  await set('Scale', 'Berg Balance Scale'); await set('Value', 'abc');
+  await click('Add score');
+  check(JSON.parse(await run(`localStorage.getItem('cognicare_patients')`))[0].clinicalScores.length === 1, 'a score with a non-number value is refused');
+  // the plan and scores survive a backup round trip
+  const back = await run(`(async () => { const m = await import('./js/storage.js'); const t = m.Storage.exportAll(); return JSON.stringify({ rx: JSON.parse(JSON.stringify(t)).patients?.[0]?.prescription?.length, cs: t.patients?.[0]?.clinicalScores?.length }); })()`);
+  check(back === JSON.stringify({ rx: 1, cs: 1 }), `plan and scores are in the backup file (${back})`);
+  // start the plan: opens the first game with the plan in place
+  check(await click('Start the plan'), 'Start the plan is pressed');
+  await sleep(1500);
+  const url = await run('location.href');
+  check(/play\.html\?game=raise/.test(url), `it opens the first prescribed game (${url.split('/').pop()})`);
+  check(JSON.parse(await run(`sessionStorage.getItem('cognicare_plan') || sessionStorage.getItem(Object.keys(sessionStorage)[0])`) || '[]')[0] === 'raise', 'the plan is queued for the session');
+  check(problems.length === 0, 'no errors in the browser console' + (problems.length ? ': ' + problems.slice(0, 3).join(' / ') : ''));
+}
 async function validateScenario() {
   const waitFor = async (expr, ms, what) => { for (let t = 0; t < ms; t += 250) { if (await run(expr)) return true; await sleep(250); } console.log('  (timed out waiting for ' + what + ')'); return false; };
   const shot = async name => { if (process.env.E2E_SHOTS) { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(process.env.E2E_SHOTS, name), Buffer.from(r.result.data, 'base64')); } };
@@ -161,6 +202,7 @@ for (const scenario of scenarios) {
     continue;
   }
   if (scenario === 'validate') { await validateScenario(); continue; }
+  if (scenario === 'plan') { await planScenario(); continue; }
   const clinical = scenario === 'clinical', nw = NEW[scenario], game = clinical ? 'reach' : nw ? nw.game : scenario, fake = nw ? nw.fake : clinical ? 'reach' : scenario; // 'clinical' = Reach & Pop in clinical mode
   await go(`${base}/index.html`);
   await run(SETUP(game, clinical ? { mode: 'clinical' } : nw ? nw.opts : {}));

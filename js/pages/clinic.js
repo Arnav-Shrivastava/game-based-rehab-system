@@ -6,7 +6,9 @@ import { h, fill, $ } from '../dom.js';
 import { icon } from '../icons.js';
 import { mountShell } from '../shell.js';
 import { sessionKey, sessionLabel, counted, repsToCsv, headline } from '../core/progress.js';
-import { FIELDS, gameByType } from '../games/registry.js';
+import { FIELDS, GAMES, gameByType, gameById } from '../games/registry.js';
+import { SCALES, makeItem, optionsFor, checkTarget, applyToOptions, makeScore, scoresOf, scaleNames, headlineOf } from '../core/prescription.js';
+import { setPlan } from './plan.js';
 import { Traces } from '../traces.js';
 import { decodeFrames, traceToJson } from '../core/recorder.js';
 import { viewSeries, windowsFromMarkers, HZ } from '../core/kinematics.js';
@@ -117,6 +119,82 @@ async function viewer(host, session) {
   }));
 }
 
+/* ---------------------------------------------------------------- plan and clinician scores */
+
+const form = { game: 'raise', side: '', mode: false, target: '', note: '' };
+const scoreForm = { date: new Date().toISOString().slice(0, 10), scale: '', value: '', note: '' };
+const input = (props, key, target) => h('input', { class: 'input', ...props, oninput: e => { target[key] = e.target.value; } });
+
+function planPanel(patient, all) {
+  const items = patient.prescription || [], g = gameById(form.game), opt = g ? optionsFor(g) : { side: null, clinical: false }, b = g?.best;
+  const armNow = opt.side && (opt.side.some(([v]) => v === form.side) ? form.side : opt.side.some(([v]) => v === patient.affectedSide) ? patient.affectedSide : opt.side[0][0]);
+  const save = list => { Storage.updatePatient(patient.id, { prescription: list }); render(); };
+  const status = it => {
+    const c = checkTarget(it, all), unit = headlineOf(it)?.unit || '';
+    if (c.status === 'none') return c.last == null ? 'No target set' : `Last ${c.last}${unit}. No target set`;
+    if (c.status === 'no-sessions') return `Target ${it.target}${unit}. Not played yet`;
+    return `Target ${it.target}${unit}. Last ${c.last}${unit}: ${c.status === 'met' ? 'target reached' : 'not yet reached'}`;
+  };
+  const start = () => {
+    if (!items.length) return;
+    Storage.updatePatient(patient.id, { gameOptions: applyToOptions(patient.gameOptions, items) });
+    Storage.setActivePatient(patient.id);
+    const ids = [...new Set(items.map(i => i.game))];
+    setPlan(ids);
+    location.href = 'play.html?game=' + ids[0];
+  };
+  return h('section', { class: 'panel-flat' }, h('h2', {}, 'Plan for this patient'),
+    h('p', { class: 'muted' }, 'The games you want them to do, with the arm and mode fixed. A target is optional and is only what you set: the app has no built-in normal ranges.'),
+    items.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+      h('thead', {}, h('tr', {}, ['Game', 'Target and last result', 'Note', ''].map(t => h('th', { scope: 'col' }, t)))),
+      h('tbody', {}, items.map(it => h('tr', {},
+        h('td', {}, gameById(it.game)?.name || it.game, [it.side && ` (${it.side})`, it.mode === 'clinical' && ' clinical'].filter(Boolean)),
+        h('td', {}, status(it)), h('td', {}, it.note || ''),
+        h('td', { class: 'no-print' }, h('button', { class: 'btn btn-quiet', 'aria-label': 'Remove ' + (gameById(it.game)?.name || it.game), onclick: () => save(items.filter(x => x.id !== it.id)) }, 'Remove'))))))) : h('p', { class: 'muted' }, 'Nothing prescribed yet.'),
+    h('div', { class: 'no-print' },
+      h('div', { class: 'filters' },
+        select('Game', form.game, GAMES.map(x => [x.id, x.name]), v => { form.game = v; form.side = ''; form.mode = false; render(); }),
+        opt.side && select('Arm', armNow, opt.side, v => { form.side = v; }),
+        b && h('label', { class: 'field' }, h('span', { class: 'field-label' }, `Target (${b.label}${b.unit ? ', ' + b.unit.trim() : ''}), optional`),
+          input({ type: 'number', step: 'any', min: 0, value: form.target, 'aria-label': 'Target' }, 'target', form)),
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Note'), input({ value: form.note, maxLength: 200, 'aria-label': 'Note' }, 'note', form))),
+      opt.clinical && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: form.mode, onchange: e => { form.mode = e.target.checked; } }), 'Clinical mode (fixed targets, difficulty and length, so sessions compare)'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => {
+          const r = makeItem({ game: form.game, side: armNow || null, mode: form.mode ? 'clinical' : 'play', target: form.target, note: form.note });
+          if (!r.ok) return UI.showToast(r.error, 'error');
+          Object.assign(form, { target: '', note: '' });
+          save([...items, r.item]);
+        } }, icon('plus'), 'Add to plan'),
+        h('button', { class: 'btn btn-primary', disabled: !items.length, onclick: start }, icon('play'), 'Start the plan'))));
+}
+
+function scoresPanel(patient) {
+  const scores = [...(patient.clinicalScores || [])].sort((a, b) => b.date.localeCompare(a.date)), names = scaleNames(scores);
+  const save = list => { Storage.updatePatient(patient.id, { clinicalScores: list }); render(); };
+  const charts2 = names.filter(n => scoresOf(scores, n).length >= 2).map(n => trend(n, scoresOf(scores, n), 'value', ''));
+  return h('section', { class: 'panel-flat' }, h('h2', {}, 'Your own clinical scores'),
+    h('p', { class: 'muted' }, 'Scores you measure yourself (for example Fugl-Meyer, Berg), kept next to the movement data. The app does not interpret them.'),
+    scores.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+      h('thead', {}, h('tr', {}, ['Date', 'Scale', 'Value', 'Note', ''].map(t => h('th', { scope: 'col' }, t)))),
+      h('tbody', {}, scores.map(sc => h('tr', {}, h('td', {}, sc.date), h('td', {}, sc.scale), h('td', {}, String(sc.value)), h('td', {}, sc.note || ''),
+        h('td', { class: 'no-print' }, h('button', { class: 'btn btn-quiet', 'aria-label': `Remove ${sc.scale} ${sc.date}`, onclick: () => save((patient.clinicalScores || []).filter(x => x.id !== sc.id)) }, 'Remove'))))))) : h('p', { class: 'muted' }, 'No scores recorded.'),
+    charts2.length ? h('div', { class: 'charts' }, charts2) : null,
+    h('div', { class: 'no-print' },
+      h('datalist', { id: 'scale-names' }, [...new Set([...names, ...SCALES])].map(n => h('option', { value: n }))),
+      h('div', { class: 'filters' },
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Date'), input({ type: 'date', value: scoreForm.date, 'aria-label': 'Date' }, 'date', scoreForm)),
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Scale'), input({ list: 'scale-names', value: scoreForm.scale, maxLength: 60, 'aria-label': 'Scale' }, 'scale', scoreForm)),
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Value'), input({ type: 'number', step: 'any', value: scoreForm.value, 'aria-label': 'Value' }, 'value', scoreForm)),
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Note'), input({ value: scoreForm.note, maxLength: 300, 'aria-label': 'Note' }, 'note', scoreForm))),
+      h('button', { class: 'btn', onclick: () => {
+        const r = makeScore(scoreForm);
+        if (!r.ok) return UI.showToast(r.error, 'error');
+        Object.assign(scoreForm, { scale: '', value: '', note: '' });
+        save([...(patient.clinicalScores || []), r.score]);
+      } }, icon('plus'), 'Add score')));
+}
+
 function render() {
   charts.forEach(c => c.destroy());
   charts = [];
@@ -173,6 +251,9 @@ function render() {
     if (cur.notes) body.push(h('section', { class: 'panel-flat' }, h('h2', {}, 'Therapist notes'), h('p', {}, cur.notes)));
     body.push(h('p', { class: 'muted' }, 'Research preview. These measures come from a single webcam, in 2D, and have not yet been checked against a goniometer or motion-capture system. Use them to follow change over time, not as a diagnosis.'));
   }
+
+  const person = state.patient ? Storage.getPatientById(state.patient) : null;
+  if (person) body.push(planPanel(person, Storage.getSessionsForPatient(person.id)), scoresPanel(person));
 
   fill($('main'),
     h('div', { class: 'title-row' }, h('div', {}, h('h1', {}, 'Therapist view'),
