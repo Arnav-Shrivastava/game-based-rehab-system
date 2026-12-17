@@ -1,6 +1,7 @@
 import { mean, sd, percentile, round, trunkLean, shoulderWidth, symmetry, accuracy, clamp, mid } from '../core/metrics.js';
 import { seen } from './tracker.js';
 import { PACE } from './body.js';
+import { leanDynamics } from '../core/kinematics.js';
 
 // fall: seconds. spread: share of basket travel used. catchW: basket width as a share of the screen.
 const LEVEL = {
@@ -14,7 +15,7 @@ const MIN_RANGE = 5; // degrees, so a very small range is still playable
 export function create(ctx) {
   const L = LEVEL[ctx.difficulty], pace = PACE[ctx.options.speed] || 1;
   let items = [], nextAt = 500, correct = 0, wrong = 0, lean = 0, shown = 0, lastSide = 1;
-  const left = [], right = [];
+  const left = [], right = [], track = [];
   const fruit = ['1f34e', '1f34a', '1f34c'].map(n => Object.assign(new Image(), { src: new URL(`../../vendor/twemoji/${n}.svg`, import.meta.url).href }));
   const read = s => seen(s.pose, ...KEYS) ? trunkLean(s.pose) : null;
 
@@ -48,6 +49,7 @@ export function create(ctx) {
         const v = read(ctx.sample);
         if (v != null) {
           lean = v - ctx.cal.rest;
+          track.push({ t: now, lean });
           if (lean > 0) right.push(lean);
           else left.push(-lean);
         }
@@ -99,6 +101,7 @@ export function create(ctx) {
         accuracy: accuracy(correct, wrong), correct, wrong,
         extra: {
           leanLeft: l, leanRight: r, leanSymmetry: symmetry(l, r), sway: ctx.cal.sway ?? null,
+          ...(({ speedLeft, speedRight, recoveryLeft, recoveryRight }) => ({ leanSpeedLeft: speedLeft, leanSpeedRight: speedRight, recoveryLeft, recoveryRight }))(leanDynamics(track, { left: ctx.cal.left, right: ctx.cal.right })),
           comfortLeft: round(ctx.cal.left, 1), comfortRight: round(ctx.cal.right, 1),
         },
       };

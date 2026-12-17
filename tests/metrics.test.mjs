@@ -77,3 +77,24 @@ test('mirrored view puts the person\'s right hand on the right of the screen', (
   const v = m.coverView(640, 480, 1280, 960);
   assert.deepEqual(v.map({ x: 0, y: 0 }), { x: 1280, y: 0 });
 });
+
+test('trace: time resting on the start is not counted as tracing', () => {
+  const path = Array.from({ length: 101 }, (_, i) => ({ x: i * 5, y: 100 }));
+  const run = rest => {
+    const tr = new m.TraceMeter(path, 40, 600);
+    let t = 0;
+    for (let i = 0; i < rest; i++) tr.add(t += 50, { x: 2, y: 100 }); // resting on the start circle
+    for (let i = 0; i <= 100; i++) tr.add(t += 50, { x: i * 5, y: 100 }); // then tracing exactly along the path
+    return tr.summary();
+  };
+  const quick = run(0), rested = run(100); // 5 s of rest
+  assert.ok(quick.activeSec > 0);
+  assert.ok(Math.abs(rested.activeSec - quick.activeSec) < 0.3, `${rested.activeSec} vs ${quick.activeSec}`);
+  assert.ok(Math.abs(rested.deviationPct - quick.deviationPct) < 0.2);
+  assert.ok(rested.restSec >= 4.5, 'rest reported ' + rested.restSec);
+  assert.ok(rested.speedPct > 0 && Math.abs(rested.speedPct - quick.speedPct) < 3);
+  // standing still for ever on the start gives no number, not a perfect score
+  const still = new m.TraceMeter(path, 40, 600);
+  for (let i = 0; i < 100; i++) still.add(i * 50, { x: 2, y: 100 });
+  assert.equal(still.summary().accuracy, null);
+});

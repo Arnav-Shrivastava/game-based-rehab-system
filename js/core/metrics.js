@@ -77,6 +77,7 @@ export class TraceMeter {
     this.inside = 0; this.outside = 0; this.devSum = 0;
     this.jitter = new ReversalCounter(height * 0.006);
     this.firstContact = null;
+    this.moving = false; this.moveStart = null; this.origin = null; this.rest = 0; this.pathLen = 0; this.prev = null;
   }
   /** t in ms of active game time. Returns {inside, progress}. */
   add(t, p) {
@@ -90,11 +91,17 @@ export class TraceMeter {
     const isIn = bd <= this.tol;
     if (!this.started) {
       if (dist(p, this.path[0]) > this.tol * 1.2) return { inside: false, progress: 0 };
-      this.started = true; this.firstContact = t; this.lastT = t;
+      this.started = true; this.firstContact = t; this.lastT = t; this.origin = p;
       return { inside: true, progress: 0 };
+    }
+    // Time resting on the start is not tracing. Measuring begins when the pointer first moves away from where it landed.
+    if (!this.moving) {
+      if (dist(p, this.origin) <= this.tol * 0.5) { this.rest += clamp(t - this.lastT, 0, 250); this.lastT = t; return { inside: true, progress: 0 }; }
+      this.moving = true; this.moveStart = t; this.lastT = t; this.prev = this.origin;
     }
     const dt = clamp(t - this.lastT, 0, 250);
     this.lastT = t;
+    this.pathLen += dist(p, this.prev); this.prev = p;
     if (isIn) { this.inside += dt; if (best > this.idx) this.idx = best; } else this.outside += dt;
     this.devSum += bd * dt;
     const a = this.path[Math.max(0, best - 1)], b = this.path[Math.min(this.path.length - 1, best + 1)];
@@ -106,12 +113,14 @@ export class TraceMeter {
   get done() { return this.progress >= 0.98; }
   summary() {
     const total = this.inside + this.outside;
-    if (!this.started || total <= 0) return { accuracy: null, deviationPct: null, jitterPerSec: null, outsideSec: null, progress: this.progress, activeSec: 0 };
+    if (!this.started || total <= 0) return { accuracy: null, deviationPct: null, jitterPerSec: null, outsideSec: null, speedPct: null, restSec: round(this.rest / 1000, 1), progress: this.progress, activeSec: 0 };
     return {
       accuracy: Math.round(100 * (this.inside / total) * Math.min(1, this.progress / 0.98)),
       deviationPct: round(100 * this.devSum / total / this.h, 2),
       jitterPerSec: round(this.jitter.count / (total / 1000), 2),
       outsideSec: round(this.outside / 1000, 2),
+      speedPct: round(100 * this.pathLen / this.h / (total / 1000), 1), // pointer speed, % of the arena height per second
+      restSec: round(this.rest / 1000, 1),
       progress: this.progress, activeSec: total / 1000,
     };
   }

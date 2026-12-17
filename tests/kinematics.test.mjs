@@ -124,3 +124,24 @@ test('viewer curves: angle and speed on one grid, gaps left empty', () => {
   assert.ok(v.angle.some(x => x == null), 'the hidden stretch stays empty');
   assert.deepEqual(k.viewSeries([], 'right'), { t: [], angle: [], speed: [] });
 });
+
+test('lean dynamics: speed towards each side and time to return', () => {
+  // right lean of 10 degrees in 0.5 s, held, back in 1 s; left lean of 8 degrees in 1 s, back in 0.5 s. 30 samples per second.
+  const lean = t => {
+    if (t < 1) return 0;
+    if (t < 1.5) return 10 * (t - 1) / 0.5;
+    if (t < 2.5) return 10;
+    if (t < 3.5) return 10 * (1 - (t - 2.5));
+    if (t < 4.5) return 0;
+    if (t < 5.5) return -8 * (t - 4.5);
+    if (t < 6) return -8 * (1 - (t - 5.5) / 0.5);
+    return 0;
+  };
+  const samples = Array.from({ length: 241 }, (_, i) => ({ t: i * 1000 / 30, lean: lean(i / 30) }));
+  const d = k.leanDynamics(samples, { left: 8, right: 10 });
+  near(d.speedRight, 20, 3); // 10 degrees in 0.5 s
+  near(d.speedLeft, 8, 2);   // 8 degrees in 1 s; coming back to centre is not a lean
+  near(d.recoveryRight, 0.8, 0.15); // from the end of the hold (10) down to 20% of 10 = 2 degrees
+  assert.ok(d.recoveryLeft > 0 && d.recoveryLeft < 0.7, 'left recovery ' + d.recoveryLeft);
+  assert.deepEqual(k.leanDynamics([], { left: 8, right: 10 }), { speedLeft: null, speedRight: null, recoveryLeft: null, recoveryRight: null });
+});

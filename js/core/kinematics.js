@@ -210,3 +210,42 @@ export function viewSeries(frames, side, view = 'front') {
     speed: sp.map((v, i) => x[i] == null || y[i] == null ? null : round(v, 2)),
   };
 }
+
+/**
+ * Lean speed and recovery for the balance game.
+ * samples: [{ t (ms), lean (degrees from the person's own upright; negative = left, positive = right) }].
+ * comfort: { left, right } = the comfortable lean range in degrees from calibration.
+ * Speed = 90th percentile of the lean change over 250 ms windows while leaning away from upright, in degrees per second, towards each side.
+ * Recovery = mean time from the furthest point of a lean (reaching at least half the comfortable range) back to within 20% of it.
+ * Null when the data cannot support a number.
+ */
+export function leanDynamics(samples, comfort) {
+  const out = { speedLeft: null, speedRight: null, recoveryLeft: null, recoveryRight: null };
+  if (!samples || samples.length < 8) return out;
+  const W = 250, left = [], right = [];
+  let j = 0;
+  for (let i = 0; i < samples.length; i++) {
+    while (samples[i].t - samples[j].t > W) j++;
+    const dt = samples[i].t - samples[j].t;
+    if (dt < W * 0.6) continue;
+    const v = (samples[i].lean - samples[j].lean) / (dt / 1000);
+    // only leaning away from upright towards a side counts, not coming back to centre
+    if (v > 1 && samples[i].lean > 0) right.push(v);
+    else if (v < -1 && samples[i].lean < 0) left.push(-v);
+  }
+  const p90 = xs => xs.length >= 3 ? round(percentile(xs, 90), 0) : null;
+  out.speedLeft = p90(left); out.speedRight = p90(right);
+  for (const [side, sign, name] of [['left', -1, 'recoveryLeft'], ['right', 1, 'recoveryRight']]) {
+    const c = comfort?.[side];
+    if (!c) continue;
+    const times = [];
+    let peakT = null, peak = 0;
+    for (const s of samples) {
+      const x = sign * s.lean;
+      if (x >= 0.5 * c && x >= peak) { peak = x; peakT = s.t; } // a plateau counts until its last moment
+      else if (peakT != null && x <= 0.2 * c) { times.push((s.t - peakT) / 1000); peakT = null; peak = 0; }
+    }
+    if (times.length) out[name] = round(mean(times), 1);
+  }
+  return out;
+}

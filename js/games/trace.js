@@ -34,7 +34,7 @@ export function create(ctx) {
     const s = meter.summary();
     done.push(s);
     // A hand already resting on the start gives no reaction time.
-    const start = meter.firstContact - roundStart;
+    const start = meter.firstContact - roundStart; // time to reach the start circle (resting on it is no longer counted as tracing)
     if (s.accuracy != null && start > 100) starts.push(start);
     if (ok) {
       finished++;
@@ -105,6 +105,7 @@ export function create(ctx) {
           deviationPct: round(dev, 2),
           deviationPalm: dev != null && palm ? round(dev / 100 * ctx.size.h / palm, 2) : undefined,
           jitterPerSec: round(avg('jitterPerSec'), 2),
+          speedPct: round(avg('speedPct'), 1),
           outOfBoundsTime: used.length ? round(used.reduce((a, s) => a + s.outsideSec, 0), 1) : null,
         },
       };
