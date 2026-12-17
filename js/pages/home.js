@@ -37,7 +37,7 @@ function render() {
         },
           h('span', { class: 'card-top' }, h('strong', {}, game.name), at >= 0 && h('b', { class: 'order' }, at + 1)),
           h('span', { class: 'card-desc' }, game.desc),
-          h('span', { class: 'card-foot' }, game.camera ? [icon('camera', 16), game.id === 'trace' ? 'Camera or touch' : 'Camera'] : [icon('hand', 16), 'Touch'],
+          h('span', { class: 'card-foot' }, game.camera ? [icon('camera', 16), game.id === 'trace' || game.cursor ? 'Camera or touch' : 'Camera'] : [icon('hand', 16), 'Touch'],
             p && h('em', {}, lastResult(mine, game))));
       })))),
     h('section', { class: 'group' }, h('h2', {}, 'Recent sessions'),

@@ -1,6 +1,6 @@
 /**
  * End-to-end check in headless Chrome, with a simulated person (see fake-tracker.js).
- * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|clinical|assess|elbow|shelf|paddle|sts|rise|plan|validate] [more...]
+ * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|clinical|assess|elbow|shelf|paddle|sts|rise|plan|cursor|validate] [more...]
  * Needs Chrome and Node 22. Starts its own tiny web server. Exits with 1 if anything fails.
  * Optional: CHROME=path to chrome.exe, E2E_TMP=folder for Chrome's temporary profile.
  */
@@ -123,6 +123,43 @@ async function planScenario() {
   check(JSON.parse(await run(`sessionStorage.getItem('cognicare_plan') || sessionStorage.getItem(Object.keys(sessionStorage)[0])`) || '[]')[0] === 'raise', 'the plan is queued for the session');
   check(problems.length === 0, 'no errors in the browser console' + (problems.length ? ': ' + problems.slice(0, 3).join(' / ') : ''));
 }
+async function cursorScenario() {
+  const waitFor = async (expr, ms, what) => { for (let t = 0; t < ms; t += 200) { if (await run(expr)) return true; await sleep(200); } console.log('  (timed out waiting for ' + what + ')'); return false; };
+  await go(`${base}/index.html`);
+  await run(SETUP('find', { input: 'camera', dwell: 0.8, count: 6, rounds: 1, size: 'large' }));
+  await go(`${base}/tests/browser/play-fake.html?game=find`);
+  for (let i = 0; i < 40 && !(await run(`!!document.getElementById('btn-start')`)); i++) await sleep(500);
+  await run(`document.querySelector('input[type=checkbox]').checked = false; document.getElementById('btn-start').click(); true`);
+  // a person who holds the hand over the balls of the named colour, one after another, and also rests briefly over a wrong one
+  let wrongTried = false, session = null;
+  for (let step = 0; step < 400 && !session; step++) {
+    const r = JSON.parse(await run(`(() => {
+      const btn = [...document.querySelectorAll('#camera-ok,.btn')].find(b => /Continue anyway/.test(b.textContent)); if (btn && !document.getElementById('overlay').hidden && /Camera check/.test(document.getElementById('overlay').innerText)) { /* camera check passes by itself when the hand is seen */ }
+      const say = document.getElementById('say').textContent, f = /(?:Touch every|Find) ([a-z]+)/.exec(say), m = f ? [0, f[1]] : window.__target ? [0, window.__target] : null; if (f) window.__target = f[1];
+      const balls = [...document.querySelectorAll('#layer .ball')].filter(b => !b.disabled && b.isConnected);
+      const want = m && balls.find(b => b.dataset.colour === m[1]), other = m && balls.find(b => b.dataset.colour !== m[1]);
+      const pick = (!${wrongTried} && other) ? other : want, st = document.getElementById('stage').getBoundingClientRect();
+      if (pick) { const q = pick.getBoundingClientRect(); window.__handScreen = { x: q.left + q.width / 2 - st.left, y: q.top + q.height / 2 - st.top }; } else window.__handScreen = { x: 5, y: 5 };
+      return JSON.stringify({ over: !!other && pick === other, n: balls.length, hand: window.__handScreen, text: document.getElementById('overlay').innerText.slice(0, 60) });
+    })()`));
+    if (step % 8 === 0 && process.env.E2E_DEBUG) console.log('  ..', step, JSON.stringify(r), await run('document.getElementById("say").textContent'));
+    if (r.over) { wrongTried = true; await sleep(1500); } // long enough to press the wrong ball by holding
+    await sleep(250);
+    session = JSON.parse(await run(`localStorage.getItem('cognicare_sessions')`) || 'null')?.[0] || null;
+  }
+  check(!!session, 'a session was saved from playing with the hand only');
+  if (session) {
+    console.log('  summary:', JSON.stringify({ accuracy: session.accuracy, correct: session.correct, wrong: session.wrong, handInput: session.handInput, handPresses: session.handPresses, handHoldSec: session.handHoldSec, cameraCheck: session.cameraCheck, trackingPct: session.trackingPct }));
+    check(session.handInput === true, 'the session is marked as hand-over-camera');
+    check(session.correct >= 3 && session.handPresses >= session.correct, `balls were chosen by holding the hand over them (${session.correct} right, ${session.wrong} wrong, ${session.handPresses} presses)`);
+    check(session.wrong >= 1, 'a wrong ball held over is counted as wrong, like a wrong touch');
+    check(session.handHoldSec === 0.8, 'the hold time was saved');
+    check(session.trackingPct >= 80, `the hand was tracked (${session.trackingPct}%)`);
+    const key = await run(`(async () => { const m = await import('./js/core/progress.js'); return m.sessionKey(JSON.parse(localStorage.getItem('cognicare_sessions'))[0]); })()`);
+    check(key.endsWith(':camera'), `camera sessions are compared only with camera sessions (${key})`);
+  }
+  check(problems.length === 0, 'no errors in the browser console' + (problems.length ? ': ' + problems.slice(0, 3).join(' / ') : ''));
+}
 async function validateScenario() {
   const waitFor = async (expr, ms, what) => { for (let t = 0; t < ms; t += 250) { if (await run(expr)) return true; await sleep(250); } console.log('  (timed out waiting for ' + what + ')'); return false; };
   const shot = async name => { if (process.env.E2E_SHOTS) { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(process.env.E2E_SHOTS, name), Buffer.from(r.result.data, 'base64')); } };
@@ -203,6 +240,7 @@ for (const scenario of scenarios) {
   }
   if (scenario === 'validate') { await validateScenario(); continue; }
   if (scenario === 'plan') { await planScenario(); continue; }
+  if (scenario === 'cursor') { await cursorScenario(); continue; }
   const clinical = scenario === 'clinical', nw = NEW[scenario], game = clinical ? 'reach' : nw ? nw.game : scenario, fake = nw ? nw.fake : clinical ? 'reach' : scenario; // 'clinical' = Reach & Pop in clinical mode
   await go(`${base}/index.html`);
   await run(SETUP(game, clinical ? { mode: 'clinical' } : nw ? nw.opts : {}));

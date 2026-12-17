@@ -6,6 +6,7 @@ import { Storage, SCHEMA_VERSION } from '../storage.js';
 import { UI } from '../ui.js';
 import { h, fill, $ } from '../dom.js';
 import { GameClock, coverView } from '../core/metrics.js';
+import { HandCursor } from './cursor.js';
 import { personalBest, headline } from '../core/progress.js';
 import { Tracker, seen } from './tracker.js';
 import { FIELDS } from './registry.js';
@@ -225,7 +226,13 @@ export class Runner {
       /** A game calls this at the start and end of each repetition so the recording can be cut up. */
       mark: (type, data) => this.rec?.mark(this.clock.now, type, data),
     };
-    return this.module.create(this.ctx);
+    const game = this.module.create(this.ctx);
+    // thinking games played by hand over the camera: the hand cursor presses their buttons, and the game is "seen" while a hand is
+    if (this.usesCamera && this.game.cursor) {
+      game.visible ??= s => !!s.hand;
+      this.cursor = new HandCursor({ stage: $('stage'), dwellMs: (Number(this.options.dwell) || 1.2) * 1000 });
+    } else this.cursor = null;
+    return game;
   }
 
   countdown(title) {
@@ -287,6 +294,7 @@ export class Runner {
           }
           this.g.clearRect(0, 0, this.size.w, this.size.h);
           game.frame(dt, now, fresh);
+          if (this.cursor && $('overlay').hidden) this.cursor.frame(dt, s && performance.now() - s.t < 500 ? s.hand : null, this.view, this.g);
           if (timed) $('hud-fill').style.width = Math.min(100, now / limit / 10) + '%';
           if (now >= limit * 1000) this.endPlay?.(timed ? 'done' : 'time-limit');
         } catch (e) {
@@ -375,6 +383,9 @@ export class Runner {
       cameraCheck: this.usesCamera ? (this.cameraOk ? 'passed' : 'skipped') : undefined,
       targetSize: o.size, speed: o.speed, count: o.count, rounds: o.rounds, posture: o.posture, side: o.side,
       inputMode: this.game.id === 'trace' ? o.input : undefined,
+      handInput: this.usesCamera && this.game.cursor ? true : undefined,
+      handPresses: this.cursor ? this.cursor.presses : undefined,
+      handHoldSec: this.cursor ? Number(o.dwell) || 1.2 : undefined,
       mode: o.mode === 'clinical' ? 'clinical' : undefined,
       ...comfort, ...r.extra, ...moved,
     };

@@ -5,6 +5,10 @@
 
 const DURATION = { key: 'minutes', label: 'Length', choices: [[1, '1 min'], [2, '2 min'], [3, '3 min'], [5, '5 min']], value: 2 };
 const SIZE = { key: 'size', label: 'Target size', choices: [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], value: 'medium' };
+/** For the thinking games: touch (default) or the hand over the camera, pressing by holding still on a target. */
+const INPUT = { key: 'input', label: 'Control', choices: [['touch', 'Touch or mouse'], ['camera', 'Hand over the camera']], value: 'touch' };
+const DWELL = { key: 'dwell', label: 'Hold time (camera control)', choices: [[0.8, 'Short'], [1.2, 'Normal'], [2, 'Long']], value: 1.2 };
+const HAND = { camera: 'hand', cursor: true, needs: ['hand'] };
 const SPEED = { key: 'speed', label: 'Speed', choices: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']], value: 'normal' };
 const COUNT = { key: 'count', label: 'Balls', choices: [[6, '6'], [9, '9'], [12, '12'], [18, '18']], value: 9 };
 const ROUNDS = { key: 'rounds', label: 'Rounds', choices: [[1, '1'], [2, '2'], [3, '3'], [5, '5']], value: 3 };
@@ -93,32 +97,32 @@ export const GAMES = [
     id: 'find', group: 'mind', name: 'Find the Colour', gameType: 'cognitive-find', level: 1,
     desc: 'Touch every ball of the named colour.',
     steps: ['Look at the colour named at the top.', 'Touch every ball of that colour.', 'Leave the other balls.'],
-    options: [COUNT, SIZE, ROUNDS], best: ACC, load: () => import('./find.js'),
+    ...HAND, options: [INPUT, DWELL, COUNT, SIZE, ROUNDS], best: ACC, load: () => import('./find.js'),
   },
   {
     id: 'alternate', group: 'mind', name: 'Alternate Colours', gameType: 'cognitive-alternate', level: 2,
     desc: 'Never touch the same colour twice in a row.',
     steps: ['Touch any ball to begin.', 'Next, touch a different colour.', 'Keep changing until all the balls are gone.'],
-    options: [COUNT, SIZE, ROUNDS], best: ACC, load: () => import('./alternate.js'),
+    ...HAND, options: [INPUT, DWELL, COUNT, SIZE, ROUNDS], best: ACC, load: () => import('./alternate.js'),
   },
   {
     id: 'sort', group: 'mind', name: 'Basket Sorting', gameType: 'cognitive-sort', level: 7,
     desc: 'Put each ball in the matching basket.',
     steps: ['Drag a ball to the basket of the same colour.', 'Or touch the ball, then touch the basket.'],
-    options: [COUNT, SIZE], best: ACC, load: () => import('./sort.js'),
+    ...HAND, options: [INPUT, DWELL, COUNT, SIZE], best: ACC, load: () => import('./sort.js'),
   },
   {
     id: 'pattern', group: 'mind', name: 'Pattern Repeat', gameType: 'cognitive-level-8', level: 8,
     desc: 'Watch the pattern, then repeat it.',
     steps: ['Watch the pads light up.', 'Touch them in the same order.', 'Each round adds one more.'],
-    options: [SPEED], best: { key: 'sequenceLength', label: 'Longest pattern', unit: ' steps', better: 'high' }, load: () => import('./pattern.js'),
+    ...HAND, options: [INPUT, DWELL, SPEED], best: { key: 'sequenceLength', label: 'Longest pattern', unit: ' steps', better: 'high' }, load: () => import('./pattern.js'),
   },
   {
     id: 'tasks', group: 'daily', name: 'Daily Tasks', gameType: 'cognitive-task-sequence', level: 1,
     desc: 'Choose the next step of an everyday task.',
     steps: ['Read or listen to the question.', 'Touch the picture of the next step.', 'If it is not right, you get a hint.'],
-    options: [{ key: 'task', label: 'Task', choices: [['make_tea', 'Make tea'], ['brush_teeth', 'Brush teeth'], ['go_out', 'Get ready to go out']], value: 'make_tea' }],
-    best: ACC, load: () => import('./tasks.js'),
+    options: [INPUT, DWELL, { key: 'task', label: 'Task', choices: [['make_tea', 'Make tea'], ['brush_teeth', 'Brush teeth'], ['go_out', 'Get ready to go out']], value: 'make_tea' }],
+    ...HAND, best: ACC, load: () => import('./tasks.js'),
   },
   {
     id: 'as-abduction', group: 'assess', kind: 'assessment', name: 'Shoulder raise: sideways', gameType: 'assess-shoulder-side', level: 21, camera: 'pose', view: 'front', needs: ['lsh', 'rsh', 'lhip', 'rhip'],
@@ -209,6 +213,8 @@ export const FIELDS = {
   side: ['Side', v => v],
   posture: ['Position', v => v],
   inputMode: ['Control', v => v],
+  handPresses: ['Hold-to-select presses', v => String(v)],
+  handHoldSec: ['Hold time to select', v => v + ' s'],
   trackingPct: ['Time tracked', v => v + '%'],
   pain: ['Pain (0-10)', v => String(v)],
   fatigue: ['Tiredness (0-10)', v => String(v)],

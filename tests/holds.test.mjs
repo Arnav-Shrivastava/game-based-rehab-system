@@ -64,3 +64,40 @@ test('rising halfway and sitting back is not counted', () => {
   for (let t = 0; t < 3000; t += 33) sc.add(t, 400 - 0.35 * 200 * mj(t / 1500 < 1 ? t / 1500 : 1));
   assert.equal(sc.count, 0);
 });
+
+import { DwellSelector } from '../js/core/holds.js';
+
+test('dwell: holding on one target for the set time presses it once', () => {
+  const d = new DwellSelector(1000), A = {}, fired = [];
+  for (let i = 0; i < 40; i++) if (d.step(A, 0.05)) fired.push(i);
+  assert.deepEqual(fired, [19], 'fires at 1 s and not again while the hand stays');
+  assert.equal(d.progress, 0);
+});
+
+test('dwell: a short slip keeps the hold, a long one restarts it, and another target starts afresh', () => {
+  const A = {}, B = {};
+  let d = new DwellSelector(1000, 0.25), fired = 0;
+  for (let i = 0; i < 8; i++) d.step(A, 0.05);
+  d.step(null, 0.1); d.step(null, 0.1); // 0.2 s away: within the grace
+  for (let i = 0; i < 12; i++) fired += d.step(A, 0.05) ? 1 : 0;
+  assert.equal(fired, 1);
+  d = new DwellSelector(1000, 0.25); fired = 0;
+  for (let i = 0; i < 12; i++) d.step(A, 0.05);
+  for (let i = 0; i < 8; i++) d.step(null, 0.05); // 0.4 s away
+  for (let i = 0; i < 12; i++) fired += d.step(A, 0.05) ? 1 : 0;
+  assert.equal(fired, 0, 'restarted, so 0.6 s is not enough');
+  d = new DwellSelector(1000); fired = 0;
+  for (let i = 0; i < 15; i++) d.step(A, 0.05);
+  for (let i = 0; i < 15; i++) fired += d.step(B, 0.05) ? 1 : 0;
+  assert.equal(fired, 0, 'moving to another target restarts the clock');
+});
+
+test('dwell: pressing the same target again needs the hand to leave it first', () => {
+  const A = {}, d = new DwellSelector(500, 0.2);
+  let n = 0;
+  for (let i = 0; i < 40; i++) n += d.step(A, 0.05) ? 1 : 0;
+  assert.equal(n, 1);
+  for (let i = 0; i < 6; i++) d.step(null, 0.05); // away for 0.3 s
+  for (let i = 0; i < 40; i++) n += d.step(A, 0.05) ? 1 : 0;
+  assert.equal(n, 2);
+});

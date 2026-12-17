@@ -1,7 +1,7 @@
 /**
  * Test helper, not part of the app. Replaces the camera tracker with a simulated person so the real
  * game flow (camera check, calibration, play, save) can be run in a browser without a webcam.
- * The scenario is chosen with window.__scenario: 'raise' (right arm raised sideways, 5 s cycles), 'reach' (right hand sweeping) or 'validate' (an arm held at a set angle), 'elbow', 'paddle' (elbow bending) or 'sts' (sit-to-stand, started by setting window.__stsGo).
+ * The scenario is chosen with window.__scenario: 'raise' (right arm raised sideways, 5 s cycles), 'reach' (right hand sweeping) or 'validate' (an arm held at a set angle), 'elbow', 'paddle' (elbow bending) or 'sts' (sit-to-stand, started by setting window.__stsGo). In hand mode the fingertip is at window.__handScreen.
  */
 import { Tracker, POSE } from '../../js/games/tracker.js';
 
@@ -74,7 +74,13 @@ Tracker.prototype.start = async function start(mode) {
   const t0 = performance.now();
   this.timer = setInterval(() => {
     const now = performance.now();
-    this.latest = { t: now, w: W, h: H, pose: skeleton((now - t0) / 1000), world: null, hand: null };
+    if (mode === 'hand') {
+      // a hand whose fingertip is wherever the test puts it on the screen (window.__handScreen = {x, y}, relative to the stage)
+      const at = window.__handScreen, r = document.getElementById('stage').getBoundingClientRect();
+      const k = Math.max(r.width / W, r.height / H), ox = (r.width - W * k) / 2, oy = (r.height - H * k) / 2;
+      const tip = at ? { x: (r.width - at.x - ox) / k, y: (at.y - oy) / k, v: 1 } : null;
+      this.latest = { t: now, w: W, h: H, pose: null, world: null, hand: tip ? { side: 'right', tip, thumb: { ...tip, x: tip.x + 20 }, palm: 90 } : null };
+    } else this.latest = { t: now, w: W, h: H, pose: skeleton((now - t0) / 1000), world: null, hand: null };
     this.onSample?.(this.latest);
   }, 1000 / 30);
 };

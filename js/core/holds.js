@@ -49,3 +49,30 @@ export class StandCounter {
   /** Seconds from leaving the seat to the n-th stand, or null if not reached. */
   totalFor(n) { return this.stands.length >= n && this.startT != null ? (this.stands[n - 1] - this.startT) / 1000 : null; }
 }
+
+/**
+ * Hold-to-select for people who cannot touch a screen: keep the hand over one target for `ms` and it counts as a press.
+ * step(key, dtSeconds) is called every frame with whatever is under the hand (null for nothing) and returns true once when
+ * the hold is complete. A short slip off the target (`grace`, seconds) does not restart the hold, which tolerates tracker
+ * jitter. After a press the hand must leave the target before it can press the same one again. Durations are design choices.
+ */
+export class DwellSelector {
+  constructor(ms = 1200, grace = 0.25) { this.need = ms / 1000; this.grace = grace; this.key = null; this.t = 0; this.away = 0; this.blocked = null; }
+  /** 0 to 1: how far the current hold has got. */
+  get progress() { return this.key && this.key !== this.blocked ? Math.min(1, this.t / this.need) : 0; }
+  step(key, dt) {
+    if (this.blocked && key !== this.blocked) { this.away += dt; if (key !== null || this.away > this.grace) { this.blocked = null; this.away = 0; } }
+    else if (this.blocked) this.away = 0;
+    if (key == null) {
+      this.away += dt;
+      if (this.away > this.grace) { this.key = null; this.t = 0; }
+      return false;
+    }
+    if (key === this.blocked) return false;
+    if (key !== this.key) { this.key = key; this.t = 0; }
+    this.away = 0;
+    this.t += dt;
+    if (this.t >= this.need) { this.blocked = key; this.key = null; this.t = 0; return true; }
+    return false;
+  }
+}

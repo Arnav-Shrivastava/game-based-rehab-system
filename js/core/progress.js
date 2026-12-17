@@ -17,7 +17,7 @@ const isOld = s => !(s.schemaVersion >= 2);
 export function sessionKey(s) {
   const type = s.gameType || 'therapy';
   if (isOld(s)) return 'old:' + type + (type === 'therapy' || type === 'cognitive-level' ? ':' + s.level : '');
-  return type + (s.inputMode === 'touch' ? ':touch' : '') + (s.posture ? ':' + s.posture : '') + (s.taskId ? ':' + s.taskId : '')
+  return type + (s.inputMode === 'touch' ? ':touch' : '') + (s.handInput ? ':camera' : '') + (s.posture ? ':' + s.posture : '') + (s.taskId ? ':' + s.taskId : '')
     + (s.side && s.side !== 'both' ? ':' + s.side : '') + (s.mode === 'clinical' ? ':clinical' : '');
 }
 export function sessionLabel(s) {
@@ -27,7 +27,7 @@ export function sessionLabel(s) {
     return name + (name === 'Colour levels' ? ` ${s.level ?? ''}` : '') + ' (old version)';
   }
   const g = gameByType(type);
-  const note = [s.inputMode === 'touch' ? 'touch' : s.posture || s.taskName || (s.side && s.side !== 'both' ? s.side : ''), s.mode === 'clinical' ? 'clinical' : ''].filter(Boolean).join(', ');
+  const note = [s.inputMode === 'touch' ? 'touch' : s.handInput ? 'hand over camera' : s.posture || s.taskName || (s.side && s.side !== 'both' ? s.side : ''), s.mode === 'clinical' ? 'clinical' : ''].filter(Boolean).join(', ');
   return (g ? g.name : type) + (note ? ` (${note})` : '');
 }
 export function headline(s) {
