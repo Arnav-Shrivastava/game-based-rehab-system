@@ -26,7 +26,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const base = `http://127.0.0.1:${server.address().port}`;
+const base = process.env.E2E_BASE || `http://127.0.0.1:${server.address().port}`; // E2E_BASE: test a published copy instead
 
 const tmp = fs.mkdtempSync(path.join(process.env.E2E_TMP || os.tmpdir(), 'cc-e2e-'));
 const port = 9300 + Math.floor(Math.random() * 500);
@@ -74,9 +74,28 @@ const SETUP = (scenario) => `(() => {
 for (const scenario of scenarios) {
   console.log(`\nScenario: ${scenario}`);
   problems.length = 0;
+  if (scenario === 'models') { // the real MediaPipe pose and hand models must load under the page's security policy
+    await go(`${base}/index.html`);
+    const r = await run(`(async () => {
+      const B = new URL('vendor/mediapipe/', location.href).href, out = {};
+      try {
+        const v = await import(B + 'vision_bundle.mjs');
+        const files = { wasmLoaderPath: B + 'wasm/vision_wasm_internal.js', wasmBinaryPath: B + 'wasm/vision_wasm_internal.wasm' };
+        const pose = await v.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: B + 'models/pose_landmarker_full.task', delegate: 'CPU' }, runningMode: 'VIDEO', numPoses: 1 });
+        out.pose = true; pose.close();
+        const hand = await v.HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: B + 'models/hand_landmarker.task', delegate: 'CPU' }, runningMode: 'VIDEO', numHands: 1 });
+        out.hand = true; hand.close();
+      } catch (e) { out.error = String(e && e.message || e); }
+      return out;
+    })()`);
+    check(r.pose === true, 'pose model loads' + (r.error ? ' (' + r.error + ')' : ''));
+    check(r.hand === true, 'hand model loads');
+    continue;
+  }
   await go(`${base}/index.html`);
   await run(SETUP(scenario));
   await go(`${base}/tests/browser/play-fake.html?game=${scenario}`);
+  for (let i = 0; i < 40 && !(await run(`!!document.getElementById('btn-start')`)); i++) await sleep(500); // slower on a real network
   await run(`window.__scenario = '${scenario}'; document.querySelector('input[type=checkbox]').checked = false; document.getElementById('btn-start').click(); true`);
   let session = null;
   const seen = new Set();
