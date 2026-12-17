@@ -18,7 +18,7 @@ export function sessionKey(s) {
   const type = s.gameType || 'therapy';
   if (isOld(s)) return 'old:' + type + (type === 'therapy' || type === 'cognitive-level' ? ':' + s.level : '');
   return type + (s.inputMode === 'touch' ? ':touch' : '') + (s.posture ? ':' + s.posture : '') + (s.taskId ? ':' + s.taskId : '')
-    + (s.side && s.side !== 'both' ? ':' + s.side : '');
+    + (s.side && s.side !== 'both' ? ':' + s.side : '') + (s.mode === 'clinical' ? ':clinical' : '');
 }
 export function sessionLabel(s) {
   const type = s.gameType || 'therapy';
@@ -27,7 +27,7 @@ export function sessionLabel(s) {
     return name + (name === 'Colour levels' ? ` ${s.level ?? ''}` : '') + ' (old version)';
   }
   const g = gameByType(type);
-  const note = s.inputMode === 'touch' ? 'touch' : s.posture || s.taskName || (s.side && s.side !== 'both' ? s.side : '');
+  const note = [s.inputMode === 'touch' ? 'touch' : s.posture || s.taskName || (s.side && s.side !== 'both' ? s.side : ''), s.mode === 'clinical' ? 'clinical' : ''].filter(Boolean).join(', ');
   return (g ? g.name : type) + (note ? ` (${note})` : '');
 }
 export function headline(s) {
@@ -38,7 +38,7 @@ export const counted = s => s.completed !== false;
 
 /** Next difficulty for one game from that patient's own sessions (oldest first). */
 export function autoDifficulty(sessions) {
-  const rec = sessions.filter(s => !isOld(s) && DIFFICULTIES.includes(s.difficulty));
+  const rec = sessions.filter(s => !isOld(s) && DIFFICULTIES.includes(s.difficulty) && s.mode !== 'clinical'); // fixed-difficulty sessions never steer the automatic level
   if (!rec.length) return 'easy';
   const last = rec[rec.length - 1], i = DIFFICULTIES.indexOf(last.difficulty);
   if (last.endReason === 'too-hard' || last.endReason === 'pain') return DIFFICULTIES[Math.max(0, i - 1)];

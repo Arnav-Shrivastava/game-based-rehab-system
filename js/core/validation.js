@@ -8,6 +8,7 @@
  */
 import { shoulderAngle, elbowAngle, percentile, round, dist, mid } from './metrics.js';
 import { csvCell } from './progress.js';
+import { seeded } from './random.js';
 
 export const HOLD_MS = 5000;     // how long the arm is held
 export const WINDOW_MS = 3000;   // the last part of the hold that is measured
@@ -95,17 +96,12 @@ export function scalePct(view, pose, w, h) {
 export const tiltDeg = pose => seen(pose, 'lsh', 'rsh') ? Math.abs(Math.atan2(pose.lsh.y - pose.rsh.y, pose.lsh.x - pose.rsh.x) * 180 / Math.PI) % 180 : null;
 
 /* ---- Trial order ---- */
-function mulberry32(a) {
-  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-const hash = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) | 0, 7);
-
 /**
  * The trials for one participant. Tests stay in the order given (so the camera view changes as little as possible);
  * within a test and arm the target angles are shuffled, so nobody learns the pattern. The same code always gives the same order.
  */
 export function makePlan({ code, tests, repeats = 2, sides = ['right', 'left'] }) {
-  const rnd = mulberry32(hash(code)), plan = [];
+  const rnd = seeded(code), plan = [];
   for (const test of tests) for (const side of sides) {
     const items = [];
     for (let rep = 1; rep <= repeats; rep++) for (const target of TESTS[test].angles) items.push({ test, side, target, repeat: rep });

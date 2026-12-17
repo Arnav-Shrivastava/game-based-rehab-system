@@ -33,8 +33,8 @@ export function create(ctx) {
         if (seen(p, 'lhip', 'rhip')) leans.push(Math.abs(trunkLean(p)));
       }
       if (now >= nextSpawn && targets.length < L.max) {
-        const side = only || (Math.random() < 0.5 ? 'left' : 'right');
-        targets.push({ ...reachableSpot(ctx, side, L.reach, r), born: now, color: COLORS[Math.floor(Math.random() * 3)], id: ++tid });
+        const side = only || (ctx.rand() < 0.5 ? 'left' : 'right');
+        targets.push({ ...reachableSpot(ctx, side, L.reach, r), born: now, color: COLORS[Math.floor(ctx.rand() * 3)], id: ++tid });
         ctx.mark('target', { id: tid, side });
         nextSpawn = now + L.gap * pace * 1000;
       }

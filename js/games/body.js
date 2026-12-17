@@ -18,15 +18,15 @@ export function handPoint(pose, side) {
  * maxReach is in shoulder widths; the person's left is on the left of the mirrored screen.
  */
 export function reachableSpot(ctx, side, maxReach, r) {
-  const { w, h } = ctx.size, p = ctx.sample?.pose, v = ctx.view, m = r + 12, top = r + 140; // below the instruction banner
+  const rand = ctx.rand || Math.random, { w, h } = ctx.size, p = ctx.sample?.pose, v = ctx.view, m = r + 12, top = r + 140; // below the instruction banner
   const inside = q => ({ x: Math.min(w - m, Math.max(m, q.x)), y: Math.min(h - m, Math.max(top, q.y)) });
   const out = side === 'left' ? -1 : 1;
   if (!seen(p, 'lsh', 'rsh')) {
-    return inside({ x: w / 2 + out * w * (0.1 + Math.random() * 0.3), y: h * (0.2 + Math.random() * 0.5) });
+    return inside({ x: w / 2 + out * w * (0.1 + rand() * 0.3), y: h * (0.2 + rand() * 0.5) });
   }
   const sh = v.map(p[SIDES[side] + 'sh']), sw = dist(p.lsh, p.rsh) * v.scale;
-  const a = (-75 + Math.random() * 110) * Math.PI / 180; // above the shoulder down to just below it
-  const d = sw * (0.6 + Math.random() * (maxReach - 0.6));
+  const a = (-75 + rand() * 110) * Math.PI / 180; // above the shoulder down to just below it
+  const d = sw * (0.6 + rand() * (maxReach - 0.6));
   return inside({ x: sh.x + out * Math.cos(a) * d, y: sh.y + Math.sin(a) * d });
 }
 

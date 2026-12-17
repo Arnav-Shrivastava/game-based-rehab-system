@@ -9,6 +9,16 @@ const SPEED = { key: 'speed', label: 'Speed', choices: [['slow', 'Slow'], ['norm
 const COUNT = { key: 'count', label: 'Balls', choices: [[6, '6'], [9, '9'], [12, '12'], [18, '18']], value: 9 };
 const ROUNDS = { key: 'rounds', label: 'Rounds', choices: [[1, '1'], [2, '2'], [3, '3'], [5, '5']], value: 3 };
 
+/** Play: targets random and difficulty automatic. Clinical: the same targets, difficulty, length and speed every time, so sessions can be compared week to week. */
+const MODE = { key: 'mode', label: 'Mode', choices: [['play', 'Play'], ['clinical', 'Clinical (fixed, comparable)']], value: 'play' };
+/** What clinical mode fixes, per game. Difficulty is always medium. */
+export const CLINICAL = {
+  reach: { size: 'medium', speed: 'normal', minutes: 2 },
+  raise: { reps: 6 },
+  bilateral: { size: 'medium', speed: 'normal', minutes: 2 },
+  balance: { speed: 'normal', minutes: 2 },
+};
+
 const ACC = { key: 'accuracy', label: 'Accuracy', unit: '%', better: 'high' };
 
 export const GROUPS = [
@@ -23,7 +33,7 @@ export const GAMES = [
     id: 'reach', group: 'arm', name: 'Reach & Pop', gameType: 'movement-reach-pop', level: 1, camera: 'pose', needs: ['lsh', 'rsh'],
     desc: 'Reach out and touch targets placed around you.',
     steps: ['Sit or stand facing the camera.', 'Reach out with your hand.', 'Touch each bubble to pop it.'],
-    options: [{ key: 'side', label: 'Hand', choices: [['both', 'Either'], ['left', 'Left only'], ['right', 'Right only']], value: 'both' }, SIZE, SPEED, DURATION],
+    options: [{ key: 'side', label: 'Hand', choices: [['both', 'Either'], ['left', 'Left only'], ['right', 'Right only']], value: 'both' }, SIZE, SPEED, DURATION, MODE],
     best: { key: 'reachMax', label: 'Furthest reach', unit: ' shoulder widths', better: 'high' }, load: () => import('./reach.js'),
   },
   {
@@ -31,14 +41,14 @@ export const GAMES = [
     desc: 'Raise your arm to the side to pick fruit.',
     steps: ['Face the camera with your arms by your sides.', 'Raise your arm out to the side until you reach the fruit.', 'Hold still, then lower your arm slowly.'],
     options: [{ key: 'side', label: 'Arm', choices: [['left', 'Left'], ['right', 'Right']], value: 'right' },
-      { key: 'reps', label: 'Fruit', choices: [[4, '4'], [6, '6'], [8, '8'], [12, '12']], value: 6 }],
+      { key: 'reps', label: 'Fruit', choices: [[4, '4'], [6, '6'], [8, '8'], [12, '12']], value: 6 }, MODE],
     best: { key: 'peakAngle', label: 'Highest raise', unit: '°', better: 'high' }, load: () => import('./arm-raise.js'),
   },
   {
     id: 'bilateral', group: 'arm', name: 'Two-Hand Catch', gameType: 'movement-bilateral-catch', level: 3, camera: 'pose', needs: ['lsh', 'rsh'],
     desc: 'Touch two bubbles, one with each hand, together.',
     steps: ['Face the camera with both hands visible.', 'A pair of bubbles appears.', 'Touch the left one with your left hand and the right one with your right hand, together.'],
-    options: [SIZE, SPEED, DURATION],
+    options: [SIZE, SPEED, DURATION, MODE],
     best: { key: 'avgSyncDelay', label: 'Hand timing gap', unit: ' ms', better: 'low' }, load: () => import('./bilateral.js'),
   },
   {
@@ -52,7 +62,7 @@ export const GAMES = [
     id: 'balance', group: 'balance', name: 'Lean & Catch', gameType: 'balance-weight-shift', level: 1, camera: 'pose', needs: ['lsh', 'rsh', 'lhip', 'rhip'],
     desc: 'Lean left and right to catch falling fruit.',
     steps: ['Face the camera so your shoulders and hips are visible.', 'Lean your body left or right. Do not step.', 'Move the basket under the fruit.'],
-    options: [{ key: 'posture', label: 'Position', choices: [['seated', 'Seated'], ['standing', 'Standing (therapist beside)']], value: 'seated' }, SPEED, DURATION],
+    options: [{ key: 'posture', label: 'Position', choices: [['seated', 'Seated'], ['standing', 'Standing (therapist beside)']], value: 'seated' }, SPEED, DURATION, MODE],
     best: { key: 'leanSymmetry', label: 'Left/right balance', unit: '%', better: 'high' }, load: () => import('./balance.js'),
   },
   {

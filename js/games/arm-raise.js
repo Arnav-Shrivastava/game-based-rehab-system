@@ -7,7 +7,7 @@ const LEVEL = { easy: [0.6, 0.75], medium: [0.75, 0.9], hard: [0.85, 1] };
 const HOLD_MS = 1000, LIMIT_MS = 20000, REST_ANGLE = 35;
 
 export function create(ctx) {
-  const side = ctx.options.side, c = SIDES[side], reps = ctx.options.reps || 6, [lo, hi] = LEVEL[ctx.difficulty];
+  const clinical = ctx.options.mode === 'clinical', side = ctx.options.side, c = SIDES[side], reps = ctx.options.reps || 6, [lo, hi] = LEVEL[ctx.difficulty];
   const keys = [c + 'sh', c + 'el', c + 'hip', 'lsh', 'rsh', 'lhip', 'rhip'];
   const angleOf = p => seen(p, ...keys) ? shoulderAngle(p[c + 'sh'], p[c + 'el'], p[c + 'hip']) : null;
   let rid = 0, done = 0, correct = 0, wrong = 0, state = 'lower', target = 60, born = 0, heldSince = null, peak = 0, angle = 0, ease = 1;
@@ -17,7 +17,7 @@ export function create(ctx) {
 
   function next(now) {
     const max = clamp(ctx.cal.maxAngle ?? 90, 35, 180);
-    target = Math.max(REST_ANGLE + 5, max * (lo + Math.random() * (hi - lo)) * ease);
+    target = Math.max(REST_ANGLE + 5, max * (lo + ctx.rand() * (hi - lo)) * ease);
     state = 'raise';
     ctx.mark('rep-start', { id: ++rid, side });
     born = now;
@@ -35,7 +35,7 @@ export function create(ctx) {
       ease = 1;
     } else {
       wrong++;
-      ease = Math.max(0.7, ease - 0.1);
+      if (!clinical) ease = Math.max(0.7, ease - 0.1); // clinical mode keeps every target fixed
     }
     done++;
     ctx.count(`${done} of ${reps}`);

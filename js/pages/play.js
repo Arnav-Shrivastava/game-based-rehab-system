@@ -3,7 +3,7 @@ import { UI } from '../ui.js';
 import { h, fill, $ } from '../dom.js';
 import { icon } from '../icons.js';
 import { mountShell } from '../shell.js';
-import { gameById } from '../games/registry.js';
+import { gameById, CLINICAL } from '../games/registry.js';
 import { Runner } from '../games/runner.js';
 import { autoDifficulty, DIFFICULTIES } from '../core/progress.js';
 import { nextInPlan, clearPlan } from './plan.js';
@@ -39,17 +39,19 @@ function setup() {
   const practice = h('input', { type: 'checkbox', checked: firstTime });
   const next = gameById(nextInPlan(game.id));
   const note = h('p', { class: 'caution', hidden: true }, 'Standing: a therapist must stay beside the patient.');
-  const showNote = () => { note.hidden = options.posture !== 'standing'; };
+  const clinicalNote = h('p', { class: 'muted', hidden: true }, 'Clinical mode: the same targets, difficulty, length and speed every time, so sessions can be compared. Kept apart from play sessions.');
+  const showNote = () => { note.hidden = options.posture !== 'standing'; clinicalNote.hidden = options.mode !== 'clinical'; };
   showNote();
 
   async function start() {
     const btn = $('btn-start');
     btn.disabled = true;
+    const clinical = options.mode === 'clinical';
     const gameOptions = { ...(patient.gameOptions || {}), [game.id]: { ...options, level } };
     Storage.updatePatient(patient.id, { gameOptions });
     try {
       await Runner.open({
-        game, patient, options: { ...options }, difficulty: level === 'auto' ? auto : level,
+        game, patient, options: clinical ? { ...options, ...CLINICAL[game.id] } : { ...options }, difficulty: clinical ? 'medium' : level === 'auto' ? auto : level,
         practice: practice.checked, settings: Storage.getSettings(), next,
         onExit: to => {
           if (to === 'next' && next) location.href = 'play.html?game=' + next.id;
@@ -75,7 +77,7 @@ function setup() {
         h('h2', {}, `Settings for ${UI.patientName(patient)}`),
         choiceRow('Difficulty', [['auto', `Automatic (${cap(auto)})`], ...DIFFICULTIES.map(d => [d, cap(d)])], level, v => { level = v; }),
         game.options.map(o => choiceRow(o.label, o.choices, options[o.key], v => { options[o.key] = v; showNote(); })),
-        note,
+        note, clinicalNote,
         h('label', { class: 'check' }, practice, 'Practise for 20 seconds first (not scored)'),
         h('button', { id: 'btn-start', class: 'btn btn-primary btn-big wide', onclick: start }, icon('play'), 'Start'),
         next && h('p', { class: 'muted' }, 'Next: ' + next.name))));

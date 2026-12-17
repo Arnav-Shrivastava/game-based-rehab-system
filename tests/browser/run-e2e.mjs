@@ -1,6 +1,6 @@
 /**
  * End-to-end check in headless Chrome, with a simulated person (see fake-tracker.js).
- * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|validate] [more...]
+ * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|clinical|validate] [more...]
  * Needs Chrome and Node 22. Starts its own tiny web server. Exits with 1 if anything fails.
  * Optional: CHROME=path to chrome.exe, E2E_TMP=folder for Chrome's temporary profile.
  */
@@ -60,11 +60,11 @@ const run = async expr => {
 const go = async url => { await send('Page.navigate', { url }); await sleep(900); };
 await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
 
-const SETUP = (scenario) => `(() => {
+const SETUP = (scenario, extra = {}) => `(() => {
   localStorage.clear();
   const opts = { raise: { side: 'right', reps: 4, level: 'easy' }, reach: { side: 'right', minutes: 1, size: 'large', speed: 'normal', level: 'easy' } };
   localStorage.setItem('cognicare_patients', JSON.stringify([{ id: 'T1', name: 'Test Person', code: 'P01', createdAt: new Date().toISOString(), gameOptions: ${JSON.stringify({})} }]));
-  const p = JSON.parse(localStorage.getItem('cognicare_patients')); p[0].gameOptions = { ['${scenario}']: opts['${scenario}'] };
+  const p = JSON.parse(localStorage.getItem('cognicare_patients')); p[0].gameOptions = { ['${scenario}']: { ...opts['${scenario}'], ...${JSON.stringify(extra)} } };
   localStorage.setItem('cognicare_patients', JSON.stringify(p));
   localStorage.setItem('cognicare_active_patient', JSON.stringify('T1'));
   localStorage.setItem('cognicare_settings', JSON.stringify({ askComfort: false, enableSound: false, enableVoice: false, recordMovement: true }));
@@ -152,11 +152,12 @@ for (const scenario of scenarios) {
     continue;
   }
   if (scenario === 'validate') { await validateScenario(); continue; }
+  const clinical = scenario === 'clinical', game = clinical ? 'reach' : scenario; // 'clinical' = Reach & Pop in clinical mode
   await go(`${base}/index.html`);
-  await run(SETUP(scenario));
-  await go(`${base}/tests/browser/play-fake.html?game=${scenario}`);
+  await run(SETUP(game, clinical ? { mode: 'clinical' } : {}));
+  await go(`${base}/tests/browser/play-fake.html?game=${game}`);
   for (let i = 0; i < 40 && !(await run(`!!document.getElementById('btn-start')`)); i++) await sleep(500); // slower on a real network
-  await run(`window.__scenario = '${scenario}'; document.querySelector('input[type=checkbox]').checked = false; document.getElementById('btn-start').click(); true`);
+  await run(`window.__scenario = '${game}'; document.querySelector('input[type=checkbox]').checked = false; document.getElementById('btn-start').click(); true`);
   let session = null;
   const seen = new Set();
   for (let s = 0; s < 150 && !session; s++) {
@@ -177,6 +178,10 @@ for (const scenario of scenarios) {
       check(session.velPeaksMean >= 1 && session.velPeaksMean <= 1.5, `a smooth raise has about 1 speed peak (${session.velPeaksMean})`);
       check(session.trunkDispMax != null && session.trunkDispMax < 2, `no body movement (${session.trunkDispMax})`);
     } else {
+      if (clinical) {
+        check(session.mode === 'clinical' && session.difficulty === 'medium', `clinical mode was saved with fixed difficulty (${session.mode}, ${session.difficulty})`);
+        check(session.completionTime >= 115 && session.completionTime <= 125, `clinical mode fixed the length at 2 minutes (${session.completionTime} s)`);
+      }
       check(session.correct > 0, `bubbles were popped (${session.correct})`);
       check(session.reps?.some(r => r.dir != null && r.dist != null), 'reach direction and distance were recorded');
     }

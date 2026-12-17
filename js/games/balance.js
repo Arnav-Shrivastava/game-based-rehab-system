@@ -58,7 +58,7 @@ export function create(ctx) {
       const half = w * L.catchW / 2, span = w / 2 - half - 10, bx = w / 2 + shown * span, by = h - 90, size = h * 0.09;
       if (now >= nextAt) {
         lastSide = -lastSide; // alternate sides so both are trained equally
-        items.push({ x: w / 2 + lastSide * span * L.spread * (0.4 + 0.6 * Math.random()), y: 60, img: fruit[Math.floor(Math.random() * 3)] });
+        items.push({ x: w / 2 + lastSide * span * L.spread * (0.4 + 0.6 * ctx.rand()), y: 60, img: fruit[Math.floor(ctx.rand() * 3)] });
         nextAt = now + L.fall * pace * 750;
       }
       const speed = (by - 60) / (L.fall * pace);

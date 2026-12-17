@@ -12,6 +12,7 @@ import { FIELDS } from './registry.js';
 import { Recorder } from '../core/recorder.js';
 import { analyse, compact } from '../core/analyse.js';
 import { Traces } from '../traces.js';
+import { seeded } from '../core/random.js';
 
 const PRACTICE_SECONDS = 20;
 const SAFETY_LIMIT_SECONDS = 600;
@@ -29,8 +30,14 @@ export class Runner {
     Object.assign(this, { game, patient, difficulty, options, practice, settings, next, onExit });
     this.usesCamera = game.camera && options.input !== 'touch';
     this.clock = new GameClock();
+    this.rand = this.makeRand();
     this.phase = 'idle';
     this.waiters = new Set();
+  }
+
+  /** Clinical mode: the same targets in the same order every session (a fixed seed per game and side). Play mode: ordinary random. */
+  makeRand() {
+    return this.options.mode === 'clinical' ? seeded(`clinical:${this.game.id}:${this.options.side ?? ''}`) : Math.random;
   }
 
   static async open(opts) {
@@ -204,7 +211,7 @@ export class Runner {
     $('layer').replaceChildren();
     this.ctx = {
       practice, difficulty: this.difficulty, options: this.options, settings: this.settings, patient: this.patient,
-      cal: this.cal, layer: $('layer'), sounds: UI.Sounds, clock: this.clock,
+      cal: this.cal, layer: $('layer'), sounds: UI.Sounds, clock: this.clock, rand: this.rand,
       get g() { return self.g; }, get size() { return self.size; },
       get sample() { return self.sample; }, get view() { return self.view; },
       say: (t, speak) => this.say(t, speak),
@@ -236,6 +243,7 @@ export class Runner {
   play(practice) {
     this.phase = practice ? 'practice' : 'play';
     this.clock = new GameClock();
+    this.rand = this.makeRand(); // practice never uses up the fixed sequence of the real round
     this.rec = !practice && this.usesCamera && this.game.camera === 'pose' && this.settings.recordMovement !== false ? new Recorder() : null;
     this.brightMin = null;
     const game = this.current = this.makeGame(practice);
@@ -363,6 +371,7 @@ export class Runner {
       cameraCheck: this.usesCamera ? (this.cameraOk ? 'passed' : 'skipped') : undefined,
       targetSize: o.size, speed: o.speed, count: o.count, rounds: o.rounds, posture: o.posture, side: o.side,
       inputMode: this.game.id === 'trace' ? o.input : undefined,
+      mode: o.mode === 'clinical' ? 'clinical' : undefined,
       ...comfort, ...r.extra, ...moved,
     };
     const earlier = Storage.getSessionsForPatient(this.patient.id);
