@@ -75,3 +75,22 @@ Code: `js/core/validation.js`, `js/pages/validate.js` (page, Research mode only)
 **Statistics** (differences are app minus reference). Bias with a 95% interval using the participant as the unit (cluster-robust standard error, t distribution); mean absolute error; share within 5 and 10 degrees; 95% limits of agreement = bias plus or minus 1.96 times the square root of (within-participant plus between-participant variance), from one-way variance components (Bland and Altman 1999); ICC(2,1) absolute agreement (Shrout and Fleiss 1979; the code reproduces their published example 0.29). Reported by test, angle range, reference tool and for 2D and 3D. A statistician should review the method before publication.
 
 **Limits.** Healthy volunteers, short holds, controlled conditions. The reference tool's own error (a few degrees) is inside the differences. Says nothing about patients or clinical usefulness.
+
+## Forward reach test
+Camera side-on, one arm held straight forward at shoulder height. Start position: median wrist position over 3 s. Reach = how far the wrist moves forward from there, divided by the trunk length (shoulder to hip). Three holds of 1 s (steady within 0.05 trunk lengths); furthest and average are saved. A reach counts from 0.08 trunk lengths and the next one starts once back within 0.04 (*design choices*). This is **not** the Functional Reach Test of Duncan et al. (1990), which is measured in length units against a fixed scale, and its values cannot be compared with that test. It has only been tried on a simulated person.
+
+## Finger tapping and pinching
+Hand tracker, one hand. Gap = distance between thumb tip and index tip divided by palm length (wrist to middle-finger knuckle). The person's own open and closed gaps are measured first. A closing counts when the gap falls below closed + 30% of the range, and only after it has first opened beyond closed + 55% (*design choices*, so jitter cannot count twice).
+- Tapping (10 s from the first tap): number of taps; taps per second between first and last tap; mean widest opening between taps (palm lengths); variation of the time between taps (standard deviation as % of the mean); size of openings in the last third against the first third. Fewer than 3 taps gives no values.
+- Pinch the Butterfly: butterflies caught, time to catch, pinches made, mean gap when pinching.
+- Limits: 2D, so a hand turned away from the camera reads a smaller gap. Frame rate limits how fast a tap can be counted. Not validated; it is not a score on any clinical scale. Which hand is shown to the camera is chosen on screen and not checked by the app.
+
+## Thinking task in Reach & Pop
+"Pop only the blue ones": about 55% of targets are blue (marked with a square), the rest are to be left alone and leave after 2.5 s. Touching one counts as wrong. Sessions with the task are compared only with each other. The therapist view shows the latest session with the task beside the latest one without it for the same hand and mode, with the percentage change. One session each: tiredness, practice and random target positions also move these numbers. No normal dual-task cost is built in.
+
+## Side-on recordings
+With the camera side-on the shoulders overlap. Body scale is the trunk length (both sides if both are seen, otherwise the visible one). The data-quality check uses trunk length against picture height for distance (12% to 60%) and does not judge camera tilt. Before this change, side-on tests were wrongly marked "too far from the camera".
+
+## The garden
+Not a measure. A session adds a plant if it was completed or lasted at least 20 s, whatever the score (*design choice*, so that nobody is pushed to carry on through pain).
+
