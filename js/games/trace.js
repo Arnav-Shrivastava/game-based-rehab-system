@@ -39,6 +39,7 @@ export function create(ctx) {
     if (ok) {
       finished++;
       ctx.sounds.correct();
+      ctx.burst(path[path.length - 1].x, path[path.length - 1].y);
     }
     n++;
     waitUntil = now + 1200;

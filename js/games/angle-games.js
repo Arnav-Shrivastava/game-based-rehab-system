@@ -115,6 +115,7 @@ export function createShelf(ctx) {
   const side = ctx.options.side, reps = ctx.options.reps || 6, [lo, hi] = SHELF[ctx.difficulty], test = 'flexion', apple = FRUIT();
   let rid = 0, done = 0, correct = 0, wrong = 0, state = 'lower', target = 60, born = 0, heldSince = null, peak = 0, angle = null, ease = 1;
   const peaks = [], all = [], times = [], HOLD = 1000;
+  let fruitAt = null;
 
   function next(now) {
     const max = clamp(ctx.cal.maxAngle ?? 90, 40, 175);
@@ -125,7 +126,7 @@ export function createShelf(ctx) {
   function finish(now, ok) {
     ctx.mark('rep-end', { id: rid, ok });
     if (peak) peaks.push(peak);
-    if (ok) { correct++; times.push((now - born) / 1000); ctx.sounds.correct(); ease = 1; } else { wrong++; ease = Math.max(0.75, ease - 0.1); }
+    if (ok) { correct++; times.push((now - born) / 1000); ctx.sounds.correct(); if (fruitAt) ctx.burst(fruitAt.x, fruitAt.y); ease = 1; } else { wrong++; ease = Math.max(0.75, ease - 0.1); }
     done++; ctx.count(`${done} of ${reps}`); state = 'lower'; ctx.say('Lower your arm slowly.', done < 3);
     if (!ctx.practice) { ctx.progress(done / reps); if (done >= reps) ctx.finish(); }
   }
@@ -152,6 +153,7 @@ export function createShelf(ctx) {
       const max = clamp((ctx.cal.maxAngle ?? 90) * 1.2, 90, 180), Y = gauge(ctx.g, ctx.size, angle, max, { zone: state === 'raise' ? [target - 6, target + 6] : null });
       if (state === 'raise') {
         const s = ctx.size.h * 0.09, x = ctx.size.w - 74 - 70, y = Y(target);
+        fruitAt = { x, y };
         ctx.g.beginPath(); ctx.g.arc(x, y, s * 0.75, 0, 7); ctx.g.fillStyle = 'rgba(255,255,255,.85)'; ctx.g.fill();
         if (apple.complete && apple.naturalWidth) ctx.g.drawImage(apple, x - s / 2, y - s / 2, s, s);
         if (heldSince != null) { ctx.g.beginPath(); ctx.g.arc(x, y, s * 0.75, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, (now - heldSince) / HOLD)); ctx.g.lineWidth = 9; ctx.g.strokeStyle = '#1e9e5a'; ctx.g.stroke(); }
@@ -191,7 +193,7 @@ export function createPaddle(ctx) {
       if (lastTick != null && inside) inZone += now - lastTick;
       lastTick = now;
       if (!hit && inZone >= NEED) { // reached this beat's zone and stayed in it long enough
-        hit = true; correct++; ctx.sounds.pop(); ctx.count(`${correct} in time`);
+        hit = true; correct++; ctx.sounds.pop(); ctx.burst(ctx.size.w / 2, ctx.size.h - 70); ctx.count(`${correct} in time`);
         if (target === 'bend') { reached.push(angle - ctx.cal.rest); if (lastBendAt != null) cycles.push((now - lastBendAt) / 1000); lastBendAt = now; }
       }
       if (now - born >= beat) { // the beat is over: next target

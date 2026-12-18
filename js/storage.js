@@ -1,11 +1,13 @@
 /**
- * CogniCare - storage.js
+ * Limbloom - storage.js
  * All localStorage reads and writes.
  */
 
 import { Traces } from './traces.js';
 
 export const SCHEMA_VERSION = 2;
+/** Backups made before the rename say 'CogniCare'; they still restore. The stored key names also keep the old prefix on purpose. */
+const APP_NAMES = ['Limbloom', 'CogniCare'];
 
 export const Storage = (() => {
   const KEYS = {
@@ -117,6 +119,7 @@ export const Storage = (() => {
     askComfort: true,
     recordMovement: true,
     researchMode: false,
+    animations: true,
   };
   const getSettings = () => ({ ...DEFAULTS, ...read(KEYS.settings, {}) });
   const saveSettings = s => write(KEYS.settings, s);
@@ -125,16 +128,16 @@ export const Storage = (() => {
   /* ---- Backup ---- */
   function exportAll() {
     return {
-      app: 'CogniCare', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(),
+      app: 'Limbloom', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(),
       patients: getPatients(), sessions: getSessions(), settings: getSettings(),
     };
   }
   /** Replaces all data. Throws, changing nothing, if the file is not a valid backup. */
   function importAll(data) {
-    const ok = data && data.app === 'CogniCare' && Array.isArray(data.patients) && Array.isArray(data.sessions)
+    const ok = data && APP_NAMES.includes(data.app) && Array.isArray(data.patients) && Array.isArray(data.sessions)
       && data.patients.every(p => p && typeof p.id === 'string' && typeof p.name === 'string')
       && data.sessions.every(s => s && typeof s.patientId === 'string');
-    if (!ok) throw new Error('This is not a CogniCare backup file.');
+    if (!ok) throw new Error('This is not a Limbloom backup file.');
     const before = [KEYS.patients, KEYS.sessions, KEYS.settings].map(k => [k, localStorage.getItem(k)]);
     try {
       savePatients(data.patients);

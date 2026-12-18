@@ -41,10 +41,7 @@ body.playing #shell, body.playing #main { display: none; }
 
 /* touch games */
 .ball { position: absolute; border: 4px solid rgba(255, 255, 255, .85); border-radius: 50%; color: #fff; line-height: 1; padding: 0; touch-action: none; }
-.ball-red { background: #c8352b; }
-.ball-green { background: #1e7f4d; }
-.ball-blue { background: #2667c9; }
-.ball-yellow { background: #f2c230; color: #3a2c00; }
+.ball-yellow { color: #3a2c00; }
 .ball.chosen { outline: 6px solid #ffd166; outline-offset: 3px; }
 .ball.dragging { z-index: 5; }
 .baskets { position: absolute; bottom: 14px; left: 14px; right: 14px; display: flex; gap: 14px; justify-content: center; }
@@ -70,3 +67,30 @@ body.playing #shell, body.playing #main { display: none; }
   .choice img { width: 80px; height: 80px; }
 }
 @media (prefers-reduced-motion: reduce) { .popping, .shake { animation-duration: .01s; } }
+
+/* ---------- the worlds: decoration behind the game ---------- */
+.scenery { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fx-ground { position: absolute; left: 0; bottom: 0; width: 100%; height: 17%; min-height: 90px; object-fit: cover; object-position: center top; }
+.scenery.over-camera .fx-ground { height: 11%; min-height: 60px; opacity: .92; }
+.fx-pip { position: absolute; left: 14px; bottom: 10px; width: clamp(80px, 11vh, 130px); }
+.fx-pip.hop { animation: hop .6s ease-out 2; }
+.fx-sun { position: absolute; top: 90px; right: 30px; width: 90px; animation: bob 5s ease-in-out infinite; }
+.fx-cloud { position: absolute; top: 110px; left: 4%; width: 150px; animation: bob 6s ease-in-out .8s infinite; }
+@keyframes hop { 40% { transform: translateY(-20px) rotate(-4deg); } }
+body.contrast .scenery { display: none; }
+
+/* flowers: the pieces of the memory games */
+.ball { border: 0; background: transparent center / contain no-repeat; filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, .18)); text-shadow: 0 1px 2px rgba(0, 0, 0, .55); }
+.ball-yellow { text-shadow: none; }
+.ball:active { transform: scale(.93); }
+.baskets { z-index: 1; }
+.basket { border-width: 4px; box-shadow: 4px 5px 0 rgba(0, 0, 0, .2); background: repeating-linear-gradient(45deg, #fff8e6 0 10px, #f6ead0 10px 20px); }
+.choice, .pad, .panel { border-radius: 26px 20px 28px 18px / 20px 28px 18px 26px; }
+.choice { border: 3px solid #1f1d1a; box-shadow: 5px 6px 0 rgba(0, 0, 0, .18); }
+.panel { border: 3px solid var(--edge); }
+.say { border: 3px solid #1f1d1a; box-shadow: 4px 5px 0 rgba(0, 0, 0, .18); border-radius: 18px 14px 20px 12px / 14px 20px 12px 18px; }
+.hud { background: rgba(31, 29, 26, .82); }
+.hud-bar i { background: var(--sun); }
+.count .pip-art { width: 120px; margin: 0 auto; }
+.panel .pip-art { width: 86px; }
+.panel .garden-scene { margin: 0; }

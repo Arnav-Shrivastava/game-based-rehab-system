@@ -48,6 +48,8 @@ export function create(ctx) {
         gaps.push(Math.abs(left.at - right.at));
         times.push(Math.max(left.at, right.at) - pair.born);
         ctx.sounds.correct();
+        ctx.burst(left.x, left.y);
+        ctx.burst(right.x, right.y);
         ctx.count(correct + (correct === 1 ? ' pair' : ' pairs'));
         pair = null;
         nextAt = now + 900 * pace;

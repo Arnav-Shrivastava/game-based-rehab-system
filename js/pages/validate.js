@@ -80,7 +80,7 @@ function setup() {
     h('section', { class: 'panel-flat' }, h('h2', {}, 'Data'),
       h('p', { class: 'muted' }, 'Kept only in this browser, apart from patient data, and left out of the normal backup. Export the file after each volunteer. Analyse it with tools/analyse_agreement.mjs.'),
       h('div', { class: 'row' },
-        h('button', { class: 'btn', disabled: !data.trials.length, onclick: () => UI.download(`cognicare-validation-${today()}.csv`, '﻿' + trialsToCsv(data.trials), 'text/csv') }, 'Export readings (CSV)'),
+        h('button', { class: 'btn', disabled: !data.trials.length, onclick: () => UI.download(`limbloom-validation-${today()}.csv`, '﻿' + trialsToCsv(data.trials), 'text/csv') }, 'Export readings (CSV)'),
         h('button', { class: 'btn btn-danger', disabled: !codes.length, onclick: async () => {
           if (!await UI.confirmBox('Delete all validation data?', 'Every participant and reading on this device is deleted. Export first if you need it.', 'Delete all')) return;
           data = { participants: {}, trials: [] }; save(); setup();

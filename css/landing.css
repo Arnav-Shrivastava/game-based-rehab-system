@@ -1,0 +1,33 @@
+/* The front page. */
+.landing { max-width: 1120px; margin: 0 auto; padding: 0 1.25rem 3rem; }
+.l-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 1rem 0; }
+.hero { position: relative; display: grid; grid-template-columns: 1.2fr 1fr; gap: 2rem; align-items: center; padding: 3rem 0 2.5rem; }
+.hero h1 { font-size: clamp(2.4rem, 6vw, 4.2rem); line-height: 1.04; letter-spacing: -.04em; margin-bottom: 1rem; }
+.hero h1 em { font-style: normal; background: linear-gradient(transparent 62%, var(--sun) 62%, var(--sun) 92%, transparent 92%); color: inherit; }
+body.dark .hero h1 em { background: none; color: var(--sun); }
+.hero .lead { font-size: 1.25rem; max-width: 34rem; margin-bottom: 1.5rem; }
+.hero-text > .small { margin-top: 1rem; }
+.hero-sun { position: absolute; width: 80px; top: .5rem; right: 3%; }
+.hero-cloud { position: absolute; width: 110px; top: -.5rem; right: 30%; animation-delay: 1.2s; }
+.hero-pip { display: grid; justify-items: center; gap: 0; }
+.pip-art.big { width: min(260px, 70%); }
+.hero-plants { display: flex; align-items: flex-end; justify-content: center; border-bottom: 3px solid var(--edge); width: 100%; }
+.hero-plants img { width: 19%; max-width: 84px; }
+.l-section { padding: 2.5rem 0; }
+.l-section h2 { font-size: 2rem; margin-bottom: 1.25rem; letter-spacing: -.025em; }
+.l-grid { display: grid; gap: 1.1rem; list-style: none; padding: 0; }
+.l-grid.four { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.l-grid.three { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.l-card { list-style: none; background: var(--surface); border: 2px solid var(--edge); border-radius: var(--r); box-shadow: var(--shadow); padding: 1rem 1.1rem 1.3rem; }
+.l-card h3 { font-size: 1.15rem; margin: .8rem 0 .3rem; }
+.l-art { display: grid; place-items: center; height: 120px; overflow: hidden; border-radius: 12px; }
+.l-art .pip-art { width: 96px; max-height: 116px; }
+.l-world { position: relative; width: 100%; height: 100%; border: 2px solid var(--edge); border-radius: 12px; overflow: hidden; }
+.l-ground { position: absolute; left: 0; bottom: 0; width: 100%; height: 70px; object-fit: cover; }
+.l-section.split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+.l-list { padding-left: 1.2rem; display: grid; gap: .5rem; margin-bottom: 1rem; }
+.l-section.split .muted { margin-bottom: 1rem; }
+.l-foot { border-top: 2px solid var(--edge); padding-top: 1.5rem; display: grid; gap: .35rem; justify-items: center; text-align: center; }
+.l-flower { width: 56px; }
+@media (max-width: 820px) { .hero, .l-section.split { grid-template-columns: 1fr; } .hero-cloud { display: none; } }
+.l-cottage .l-ground { object-position: 87% bottom; height: 100px; }

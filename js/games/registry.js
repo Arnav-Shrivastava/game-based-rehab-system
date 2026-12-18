@@ -10,7 +10,7 @@ const INPUT = { key: 'input', label: 'Control', choices: [['touch', 'Touch or mo
 const DWELL = { key: 'dwell', label: 'Hold time (camera control)', choices: [[0.8, 'Short'], [1.2, 'Normal'], [2, 'Long']], value: 1.2 };
 const HAND = { camera: 'hand', cursor: true, needs: ['hand'] };
 const SPEED = { key: 'speed', label: 'Speed', choices: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']], value: 'normal' };
-const COUNT = { key: 'count', label: 'Balls', choices: [[6, '6'], [9, '9'], [12, '12'], [18, '18']], value: 9 };
+const COUNT = { key: 'count', label: 'Flowers', choices: [[6, '6'], [9, '9'], [12, '12'], [18, '18']], value: 9 };
 const ROUNDS = { key: 'rounds', label: 'Rounds', choices: [[1, '1'], [2, '2'], [3, '3'], [5, '5']], value: 3 };
 
 /** Play: targets random and difficulty automatic. Clinical: the same targets, difficulty, length and speed every time, so sessions can be compared week to week. */
@@ -95,20 +95,20 @@ export const GAMES = [
   },
   {
     id: 'find', group: 'mind', name: 'Find the Colour', gameType: 'cognitive-find', level: 1,
-    desc: 'Touch every ball of the named colour.',
-    steps: ['Look at the colour named at the top.', 'Touch every ball of that colour.', 'Leave the other balls.'],
+    desc: 'Touch every flower of the named colour.',
+    steps: ['Look at the colour named at the top.', 'Touch every flower of that colour.', 'Leave the other flowers.'],
     ...HAND, options: [INPUT, DWELL, COUNT, SIZE, ROUNDS], best: ACC, load: () => import('./find.js'),
   },
   {
     id: 'alternate', group: 'mind', name: 'Alternate Colours', gameType: 'cognitive-alternate', level: 2,
     desc: 'Never touch the same colour twice in a row.',
-    steps: ['Touch any ball to begin.', 'Next, touch a different colour.', 'Keep changing until all the balls are gone.'],
+    steps: ['Touch any flower to begin.', 'Next, touch a different colour.', 'Keep changing until all the flowers are picked.'],
     ...HAND, options: [INPUT, DWELL, COUNT, SIZE, ROUNDS], best: ACC, load: () => import('./alternate.js'),
   },
   {
     id: 'sort', group: 'mind', name: 'Basket Sorting', gameType: 'cognitive-sort', level: 7,
-    desc: 'Put each ball in the matching basket.',
-    steps: ['Drag a ball to the basket of the same colour.', 'Or touch the ball, then touch the basket.'],
+    desc: 'Put each flower in the matching basket.',
+    steps: ['Drag a flower to the basket of the same colour.', 'Or touch the flower, then touch the basket.'],
     ...HAND, options: [INPUT, DWELL, COUNT, SIZE], best: ACC, load: () => import('./sort.js'),
   },
   {

@@ -260,9 +260,9 @@ function render() {
       h('p', { class: 'muted' }, 'How the movement was done, not only whether the target was hit. One patient and one game at a time.')),
       h('div', { class: 'row no-print' },
         h('button', { class: 'btn', onclick: () => print() }, icon('print'), 'Print'),
-        h('button', { class: 'btn', disabled: !sessions.length, onclick: () => UI.download('cognicare-repetitions.csv', '﻿' + repsToCsv(sessions, patients), 'text/csv') }, icon('download'), 'Repetitions (CSV)'),
+        h('button', { class: 'btn', disabled: !sessions.length, onclick: () => UI.download('limbloom-repetitions.csv', '﻿' + repsToCsv(sessions, patients), 'text/csv') }, icon('download'), 'Repetitions (CSV)'),
         h('button', { class: 'btn', disabled: !cur?.hasTrace, onclick: async () => {
-          try { const t = await Traces.get(cur.id); if (!t) throw new Error('not found'); UI.download(`cognicare-movement-${state.session}.json`, JSON.stringify(traceToJson({ ...t, patientId: Storage.getPatientById(cur.patientId)?.code || 'unknown' })), 'application/json'); }
+          try { const t = await Traces.get(cur.id); if (!t) throw new Error('not found'); UI.download(`limbloom-movement-${state.session}.json`, JSON.stringify(traceToJson({ ...t, patientId: Storage.getPatientById(cur.patientId)?.code || 'unknown' })), 'application/json'); }
           catch (e) { UI.showToast('The recording could not be read: ' + e.message, 'error'); }
         } }, icon('download'), 'This movement (file)'))),
     h('div', { class: 'filters no-print' },

@@ -7,6 +7,7 @@ import { gameById, CLINICAL } from '../games/registry.js';
 import { Runner } from '../games/runner.js';
 import { autoDifficulty, DIFFICULTIES } from '../core/progress.js';
 import { nextInPlan, clearPlan } from './plan.js';
+import { pip, url, worldOf, WORLDS } from '../art.js';
 
 const game = gameById(new URLSearchParams(location.search).get('game'));
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -23,7 +24,7 @@ function setup() {
   const patient = Storage.getActivePatient();
   if (!game || !patient) {
     fill($('main'), h('div', { class: 'empty' }, h('h1', {}, game ? 'Choose a patient first' : 'Game not found'),
-      h('a', { class: 'btn btn-primary btn-big', href: game ? 'patient.html' : 'index.html' }, game ? 'Choose a patient' : 'Home')));
+      h('a', { class: 'btn btn-primary btn-big', href: game ? 'patient.html' : 'home.html' }, game ? 'Choose a patient' : 'Home')));
     return;
   }
   const mine = Storage.getSessionsForPatient(patient.id).filter(s => s.gameType === game.gameType);
@@ -55,7 +56,7 @@ function setup() {
         practice: practice.checked, settings: Storage.getSettings(), next,
         onExit: to => {
           if (to === 'next' && next) location.href = 'play.html?game=' + next.id;
-          else if (to === 'home') { clearPlan(); location.href = 'index.html'; }
+          else if (to === 'home') { clearPlan(); location.href = 'home.html'; }
           else setup();
         },
       });
@@ -67,10 +68,12 @@ function setup() {
   }
 
   fill($('main'),
-    h('a', { class: 'back', href: 'index.html' }, 'Back to games'),
+    h('a', { class: 'back', href: 'home.html' }, 'Back to games'),
     h('div', { class: 'setup' },
       h('section', { class: 'panel-flat' },
+        worldOf(game) && h('img', { class: 'world-banner', src: url(WORLDS[worldOf(game)].ground), alt: '' }),
         h('h1', {}, game.name), h('p', { class: 'lead' }, game.desc),
+        worldOf(game) && h('div', { class: 'pip-say' }, pip('hi'), h('p', { class: 'bubble-say' }, `Welcome to ${WORLDS[worldOf(game)].name}. Ready when you are, and we can stop any time.`)),
         h('ol', { class: 'steps' }, game.steps.map(s => h('li', {}, s))),
         h('button', { class: 'btn btn-quiet', onclick: () => UI.speak(game.steps.join(' ')) }, 'Read aloud')),
       h('section', { class: 'panel-flat' },

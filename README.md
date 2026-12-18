@@ -1,4 +1,6 @@
-# CogniCare: Interactive Game-Based Rehabilitation System
+# Limbloom: Interactive Game-Based Rehabilitation System
+
+*Formerly CogniCare. Built by Arnav and Arjya, SRM Institute of Science and Technology (SRMIST), UROP 2026-27. Faculty guide: Dr. P. Muthu.*
 
 Browser games for supervised arm, balance, memory and daily-task practice. A webcam tracks the movement games; the others use touch, mouse or keyboard. Everything runs on the device: no account, no server database, and no internet connection after download.
 
@@ -98,6 +100,6 @@ Sessions saved before the rebuild are kept and marked "(old version)". Their mea
 
 ## Credits
 
-- Original CogniCare build: **Arjya**
+- Original build (then called CogniCare): **Arjya**
 - Movement games, tracking and rebuild: **Arnav**
 - Pictures: Twemoji (CC-BY 4.0). Other licences: `vendor/README.md`

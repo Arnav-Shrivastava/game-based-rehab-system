@@ -36,7 +36,7 @@ async function saveRecordings() {
   try {
     const data = await Traces.exportAll();
     if (!data.traces.length) return UI.showToast('There are no movement recordings yet.', 'error');
-    UI.download(`cognicare-movement-${today()}.json`, JSON.stringify(data), 'application/json');
+    UI.download(`limbloom-movement-${today()}.json`, JSON.stringify(data), 'application/json');
   } catch (e) { UI.showToast('The recordings could not be read: ' + e.message, 'error'); }
 }
 async function restoreRecordings(file) {
@@ -58,7 +58,8 @@ function render() {
     h('section', { class: 'panel-flat' }, h('h2', {}, 'Display'),
       toggle(s, 'darkMode', 'Dark mode'),
       toggle(s, 'highContrast', 'High contrast', 'Stronger lines and colours'),
-      toggle(s, 'showShapes', 'Shapes on balls', 'Helps colour-blind patients. Turn off only to test colour recognition alone.'),
+      toggle(s, 'animations', 'Animations', 'Pip, bouncing and petals. Turn off if movement on screen is distracting.'),
+      toggle(s, 'showShapes', 'Shapes on flowers', 'Helps colour-blind patients. Turn off only to test colour recognition alone.'),
       range(s, 'fontSize', 'Text size', 14, 24, 1, 'px')),
     h('section', { class: 'panel-flat' }, h('h2', {}, 'Sound'),
       toggle(s, 'enableSound', 'Sounds'),
@@ -77,7 +78,7 @@ function render() {
     h('section', { class: 'panel-flat' }, h('h2', {}, 'Data on this device'),
       h('p', { class: 'muted' }, 'Data stays in this browser and is not encrypted. Clearing browser data deletes it, so make regular backups.'),
       h('div', { class: 'stack' },
-        h('button', { class: 'btn', onclick: () => UI.download(`cognicare-backup-${today()}.json`, JSON.stringify(Storage.exportAll(), null, 1), 'application/json') }, icon('download'), 'Save a backup (contains names)'),
+        h('button', { class: 'btn', onclick: () => UI.download(`limbloom-backup-${today()}.json`, JSON.stringify(Storage.exportAll(), null, 1), 'application/json') }, icon('download'), 'Save a backup (contains names)'),
         h('button', { class: 'btn', onclick: () => file.click() }, 'Restore a backup'), file,
         h('button', { class: 'btn', onclick: saveRecordings }, icon('download'), 'Save movement recordings (a separate file)'),
         h('button', { class: 'btn', onclick: () => recFile.click() }, 'Restore movement recordings'), recFile,
@@ -89,7 +90,7 @@ function render() {
         h('button', { class: 'btn btn-danger', onclick: async () => {
           if (!await UI.confirmBox('Delete everything?', 'All patients, sessions and settings are deleted and cannot be recovered without a backup.', 'Delete everything')) return;
           Storage.clearAll();
-          location.href = 'index.html';
+          location.href = 'home.html';
         } }, 'Delete everything')))));
 }
 render();

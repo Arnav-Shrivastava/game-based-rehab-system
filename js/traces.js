@@ -44,11 +44,11 @@ export const Traces = {
   /** All recordings as plain JSON, for a file the therapist can keep. */
   async exportAll() {
     const all = await run('readonly', s => s.getAll());
-    return { app: 'CogniCare', kind: 'movement-recordings', exportedAt: new Date().toISOString(), traces: (all || []).map(traceToJson) };
+    return { app: 'Limbloom', kind: 'movement-recordings', exportedAt: new Date().toISOString(), traces: (all || []).map(traceToJson) };
   },
   /** Adds recordings from a file (same session id replaces). Returns how many were read. */
   async importAll(data) {
-    if (!data || data.kind !== 'movement-recordings' || !Array.isArray(data.traces)) throw new Error('This is not a CogniCare movement recordings file.');
+    if (!data || data.kind !== 'movement-recordings' || !Array.isArray(data.traces)) throw new Error('This is not a Limbloom movement recordings file.');
     const list = data.traces.map(traceFromJson);
     for (const t of list) await Traces.put(t);
     return list.length;

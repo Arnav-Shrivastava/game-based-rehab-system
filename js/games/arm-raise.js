@@ -12,6 +12,7 @@ export function create(ctx) {
   const angleOf = p => seen(p, ...keys) ? shoulderAngle(p[c + 'sh'], p[c + 'el'], p[c + 'hip']) : null;
   let rid = 0, done = 0, correct = 0, wrong = 0, state = 'lower', target = 60, born = 0, heldSince = null, peak = 0, angle = 0, ease = 1;
   const peaks = [], all = [], repTimes = [], leans = [];
+  let fruitAt = null; // where the fruit was last drawn, for the petals
   const pick = new Image();
   pick.src = new URL('../../vendor/twemoji/1f34e.svg', import.meta.url).href;
 
@@ -32,6 +33,7 @@ export function create(ctx) {
       correct++;
       repTimes.push((now - born) / 1000);
       ctx.sounds.correct();
+      if (fruitAt) ctx.burst(fruitAt.x, fruitAt.y);
       ease = 1;
     } else {
       wrong++;
@@ -113,6 +115,7 @@ export function create(ctx) {
     g.stroke();
     if (state !== 'raise') return;
     const t = at(target), x = sh.x + t.x * R, y = sh.y + t.y * R, s = ctx.size.h * 0.1;
+    fruitAt = { x, y };
     g.beginPath();
     g.arc(x, y, s * 0.75, 0, 7);
     g.fillStyle = 'rgba(255,255,255,.85)';

@@ -58,6 +58,7 @@ export function create(ctx) {
           ctx.mark('hit', { id: hit.id, side });
           times.push(now - hit.born);
           ctx.sounds.pop();
+          ctx.burst(hit.x, hit.y);
           const c = SIDES[side];
           if (seen(p, c + 'sh', c + 'el', c + 'wr')) elbows.push(elbowAngle(p[c + 'sh'], p[c + 'el'], p[c + 'wr']));
           ctx.count(correct + ' popped');

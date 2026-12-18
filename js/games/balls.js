@@ -1,5 +1,6 @@
 /** Shared pieces for the touch games. */
 import { h } from '../dom.js';
+import { url, flowerSvg } from '../art.js';
 
 /** Every colour also has its own shape, so colour is never the only clue. */
 export const COLOURS = {
@@ -23,8 +24,8 @@ export function shuffle(list) {
 export function ball(colour, ctx, onPick) {
   const c = COLOURS[colour], px = BALL[ctx.options.size || 'medium'];
   return h('button', {
-    class: 'ball ball-' + colour, 'data-colour': colour, 'aria-label': c.name + ' ball',
-    style: { width: px + 'px', height: px + 'px', fontSize: px * 0.4 + 'px' }, onclick: onPick,
+    class: 'ball ball-' + colour, 'data-colour': colour, 'aria-label': c.name + ' flower',
+    style: { width: px + 'px', height: px + 'px', fontSize: px * 0.4 + 'px', backgroundImage: `url("${url(flowerSvg(c.hex))}")` }, onclick: onPick,
   }, ctx.settings.showShapes ? c.shape : '');
 }
 
@@ -49,6 +50,7 @@ export function scatter(ctx, els, free = 0) {
 }
 
 export function pop(el) {
+  el.dispatchEvent(new CustomEvent('bloom', { bubbles: true }));
   el.disabled = true;
   el.classList.add('popping');
   setTimeout(() => el.remove(), 300);

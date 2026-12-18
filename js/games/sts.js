@@ -35,6 +35,7 @@ export function createSts(ctx, { game = false } = {}) {
         if (e === 'stand') {
           ctx.mark('stand', { n: sc.count });
           ctx.sounds.correct(); ctx.count(`${sc.count} of ${reps}`);
+          if (game) ctx.burst(ctx.size.w / 2, ctx.size.h - 330);
           if (!ctx.practice) { ctx.progress(sc.count / reps); if (sc.count >= reps) ctx.finish(); }
         }
       }

@@ -25,7 +25,7 @@ function render() {
 function choose(p) {
   Storage.setActivePatient(p.id);
   refreshPatient();
-  location.href = 'index.html';
+  location.href = 'home.html';
 }
 async function remove(p, n) {
   if (!await UI.confirmBox(`Delete ${UI.patientName(p)}?`, `This also deletes ${n} session${n === 1 ? '' : 's'}. It cannot be undone.`, 'Delete')) return;

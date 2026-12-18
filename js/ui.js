@@ -7,7 +7,11 @@ export const UI = (() => {
     document.documentElement.style.fontSize = s.fontSize + 'px';
     document.body.classList.toggle('dark', !!s.darkMode);
     document.body.classList.toggle('contrast', !!s.highContrast);
+    document.body.classList.toggle('still', s.animations === false);
   }
+
+  /** True when movement on screen should be kept still (the app's setting or the device's own). */
+  const stillness = () => Storage.getSettings().animations === false || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   function showToast(msg, type = 'success', duration = 3500) {
     let box = document.getElementById('toasts');
@@ -72,5 +76,5 @@ export const UI = (() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  return { applyPreferences, showToast, confirmBox, Sounds, speak, formatDate, patientName, download };
+  return { applyPreferences, stillness, showToast, confirmBox, Sounds, speak, formatDate, patientName, download };
 })();

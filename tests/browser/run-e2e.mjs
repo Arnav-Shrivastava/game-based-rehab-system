@@ -160,6 +160,17 @@ async function cursorScenario() {
   }
   check(problems.length === 0, 'no errors in the browser console' + (problems.length ? ': ' + problems.slice(0, 3).join(' / ') : ''));
 }
+async function tourScenario() {
+  const out = process.env.E2E_SHOTS;
+  const shot = async (name, h = 1000) => { await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(400); const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(path.join(out, name), Buffer.from(r.result.data, 'base64')); };
+  await go(`${base}/index.html`);
+  await run(`localStorage.clear(); localStorage.setItem('cognicare_settings', JSON.stringify({ enableSound: false, enableVoice: false, researchMode: true }));
+    localStorage.setItem('cognicare_patients', JSON.stringify([{ id: 'p1', code: 'P01', name: 'Demo Patient', affectedSide: 'right', createdAt: new Date().toISOString() }])); localStorage.setItem('cognicare_active_patient', JSON.stringify('p1')); true`);
+  await run(`localStorage.setItem('cognicare_sessions', JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ id: 's' + i, patientId: 'p1', schemaVersion: 2, completed: true, completionTime: 60, accuracy: 80, gameType: ['movement-arm-raise', 'cognitive-find', 'balance-weight-shift', 'cognitive-task-sequence'][i % 4], date: new Date(Date.now() - i * 43200000).toISOString() })))); true`);
+  for (const [file, name] of [['index.html', 'landing'], ['home.html', 'home'], ['garden.html', 'garden'], ['patient.html', 'patients'], ['reports.html', 'progress'], ['settings.html', 'settings'], ['clinic.html', 'clinic'], ['validate.html', 'validate'], ['play.html?game=as-sts', 'play-sts'], ['play.html?game=find', 'play-find']]) {
+    await go(`${base}/${file}`); await sleep(1200); await shot(`tour-${name}.png`);
+  }
+}
 async function validateScenario() {
   const waitFor = async (expr, ms, what) => { for (let t = 0; t < ms; t += 250) { if (await run(expr)) return true; await sleep(250); } console.log('  (timed out waiting for ' + what + ')'); return false; };
   const shot = async name => { if (process.env.E2E_SHOTS) { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(process.env.E2E_SHOTS, name), Buffer.from(r.result.data, 'base64')); } };
@@ -239,6 +250,7 @@ for (const scenario of scenarios) {
     continue;
   }
   if (scenario === 'validate') { await validateScenario(); continue; }
+  if (scenario === 'tour') { await tourScenario(); continue; }
   if (scenario === 'plan') { await planScenario(); continue; }
   if (scenario === 'cursor') { await cursorScenario(); continue; }
   const clinical = scenario === 'clinical', nw = NEW[scenario], game = clinical ? 'reach' : nw ? nw.game : scenario, fake = nw ? nw.fake : clinical ? 'reach' : scenario; // 'clinical' = Reach & Pop in clinical mode

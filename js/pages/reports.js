@@ -93,7 +93,7 @@ function render() {
     h('div', { class: 'title-row' }, h('div', {}, h('h1', {}, 'Progress'), h('p', { class: 'muted' }, 'One patient and one game at a time, so results are comparable.')),
       h('div', { class: 'row no-print' },
         h('button', { class: 'btn', onclick: () => print() }, icon('print'), 'Print'),
-        h('button', { class: 'btn', disabled: !everyone.length, onclick: () => UI.download('cognicare-sessions.csv', '﻿' + sessionsToCsv(ordered(everyone), patients), 'text/csv') }, icon('download'), 'Export all (codes only)'))),
+        h('button', { class: 'btn', disabled: !everyone.length, onclick: () => UI.download('limbloom-sessions.csv', '﻿' + sessionsToCsv(ordered(everyone), patients), 'text/csv') }, icon('download'), 'Export all (codes only)'))),
     h('div', { class: 'filters no-print' },
       select('Patient', state.patient, [['', 'Choose'], ...patients.map(p => [p.id, Storage.getSettings().researchMode ? p.code : `${p.code} ${p.name}`])], v => pick('patient', v)),
       select('Game', state.game, kinds.size ? [...kinds] : [['', 'No sessions']], v => pick('game', v)),

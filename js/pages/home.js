@@ -6,6 +6,10 @@ import { mountShell } from '../shell.js';
 import { GROUPS, GAMES } from '../games/registry.js';
 import { sessionLabel, headline, counted } from '../core/progress.js';
 import { setPlan } from './plan.js';
+import { pip, url, plantSvg } from '../art.js';
+import { gameByType } from '../games/registry.js';
+import { garden } from '../core/garden.js';
+import { gardenScene } from '../garden-view.js';
 
 let plan = [];
 
@@ -23,12 +27,15 @@ function render() {
   fill($('main'),
     h('p', { class: 'caution' }, 'Research preview. Movement measures have not yet been checked against clinical instruments. Do not use them alone for treatment decisions.'),
     h('section', { class: 'hello' },
-      h('div', {},
-        h('h1', {}, p ? `Session for ${UI.patientName(p)}` : 'Who is playing today?'),
-        h('p', { class: 'muted' }, p ? 'Choose the games for this session, in order.' : 'Choose a patient, then choose the games.')),
+      h('div', { class: 'pip-say' }, pip(p ? 'hi' : 'think'), h('div', {},
+        h('h1', {}, p ? `Hello, ${UI.patientName(p)}` : 'Who is playing today?'),
+        h('p', { class: 'muted' }, p ? 'Choose the games for this session, in order.' : 'Choose a patient, then choose the games.'))),
       h('a', { href: 'patient.html', class: p ? 'btn' : 'btn btn-primary btn-big' }, icon('people'), p ? 'Change patient' : 'Choose a patient')),
+    p && h('section', { class: 'group' },
+      h('div', { class: 'title-row' }, h('h2', {}, 'Your garden'), h('a', { class: 'btn', href: 'garden.html' }, 'Open my garden')),
+      gardenScene(garden(mine, t => gameByType(t)?.group), { small: true })),
     GROUPS.map(g => h('section', { class: 'group' },
-      h('h2', {}, icon(g.icon, 26), g.name, h('small', {}, g.desc)),
+      h('h2', {}, h('img', { src: url(plantSvg({ arm: 'tulip', balance: 'fern', mind: 'bluebell', daily: 'mushroom', assess: 'sapling' }[g.id])), alt: '' }), g.name, h('small', {}, g.desc)),
       h('div', { class: 'cards' }, GAMES.filter(x => x.group === g.id).map(game => {
         const at = plan.indexOf(game.id);
         return h('button', {
@@ -53,5 +60,5 @@ function render() {
         icon('play'), 'Start session')));
 }
 
-mountShell('index.html');
+mountShell('home.html');
 render();
