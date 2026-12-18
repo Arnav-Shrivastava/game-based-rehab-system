@@ -28,18 +28,18 @@ const FACE = {
   rest: line('M49 70 Q54 75 59 70') + line('M72 70 Q77 75 82 70') + line('M59 85 Q65 89 71 85'),
 };
 
-/** Pip, the sprout with limbs. mood: hi, cheer, wait, think or rest. */
+/** Pip, the sprout with limbs. mood: hi, cheer, wait, think or rest. Ink line on white, with green leaves. */
 export function pipSvg(mood = 'hi') {
   const [left, right] = ARMS[mood] || ARMS.hi;
   return svg(130, 140,
-    line(left, 4) + line(right, 4)
-    + line('M52 106 C50 118 48 124 40 128', 4) + line('M78 106 C80 118 83 124 91 128', 4)
-    + line('M65 42 C64 32 66 27 65 20', 4)
-    + line('M65 24 C50 6 28 10 27 16 C34 32 54 34 65 24 Z', 3.5, '#8fcf7a')
-    + line('M66 22 C76 2 102 4 104 11 C96 28 78 32 66 22 Z', 3.5, '#a9dd8c')
-    + line('M65 41 C90 40 100 60 96 80 C93 100 80 108 64 108 C46 108 34 99 33 80 C31 59 42 42 65 41 Z', 3.5, '#f7e3b0')
+    line(left, 3) + line(right, 3)
+    + line('M52 106 C50 118 48 124 40 128', 3) + line('M78 106 C80 118 83 124 91 128', 3)
+    + line('M65 42 C64 32 66 27 65 20', 3)
+    + line('M65 24 C50 6 28 10 27 16 C34 32 54 34 65 24 Z', 2.6, '#8fcf7a')
+    + line('M66 22 C76 2 102 4 104 11 C96 28 78 32 66 22 Z', 2.6, '#b4e09a')
+    + line('M65 41 C90 40 100 60 96 80 C93 100 80 108 64 108 C46 108 34 99 33 80 C31 59 42 42 65 41 Z', 3, '#fff')
     + (FACE[mood] || FACE.hi)
-    + dot(45, 82, 5, '#f4a98f') + dot(86, 82, 5, '#f4a98f'));
+    + dot(45, 82, 4, '#f7b9a6') + dot(86, 82, 4, '#f7b9a6'));
 }
 export const pip = (mood = 'hi', cls = 'pip-art') => h('img', { class: cls, src: url(pipSvg(mood)), alt: '' });
 
@@ -90,7 +90,7 @@ export const WORLDS = {
   orchard: { name: 'The Orchard', ground: ground(grass(1200, 126, 11) + flowerDot(150, 112, '#fff') + flowerDot(790, 104, '#e06a7a') + flowerDot(1060, 118, '#fff')), sky: '#dff1f7' },
   river: { name: 'The Riverside', ground: ground(line('M-10 112 C180 92 320 134 520 114 C740 94 900 138 1210 108 L1210 160 L-10 160 Z', 3, '#a8d8ea') + line('M200 132 q14 -9 28 0 M620 138 q14 -9 28 0 M930 130 q14 -9 28 0', 2.5) + grass(1200, 92, 7)), sky: '#e4f3f2' },
   bed: { name: 'The Flower Beds', ground: ground(grass(1200, 130, 14) + [90, 250, 420, 600, 760, 930, 1100].map((x, i) => flowerDot(x, 100 + (i % 3) * 12, ['#e06a7a', '#7fa8e8', '#fff', '#a98fd6'][i % 4])).join('')), sky: '#eaf6e6' },
-  cottage: { name: 'The Cottage', ground: ground(line('M930 92 L930 34 L1000 -2 L1072 34 L1072 92 Z', 3.5, '#f7e3b0') + line('M916 40 L1000 -4 L1088 40', 5, 'none', '#b5533c') + line('M984 92 L984 56 L1012 56 L1012 92', 3, '#d9a566') + grass(900, 120, 8) + flowerDot(880, 104, '#e06a7a')), sky: '#fdf0dc' },
+  cottage: { name: 'The Cottage', ground: ground(line('M930 118 L930 60 L1000 26 L1072 60 L1072 118 Z', 3.5, '#f7e3b0') + line('M916 66 L1000 24 L1088 66', 5, 'none', '#b5533c') + line('M984 118 L984 82 L1012 82 L1012 118', 3, '#d9a566') + grass(900, 120, 8) + flowerDot(880, 104, '#e06a7a')), sky: '#fdf0dc' },
 };
 export const cloudSvg = svg(150, 70, line('M24 56 C-2 56 4 26 32 32 C34 4 84 0 90 28 C106 12 140 22 130 42 C152 46 146 62 124 58 Z', 3, '#fff'));
 export const sunSvg = svg(90, 90, Array.from({ length: 8 }, (_, i) => `<line x1="45" y1="6" x2="45" y2="16" stroke="${INK}" stroke-width="3.5" stroke-linecap="round" transform="rotate(${i * 45} 45 45)"/>`).join('') + `<circle cx="45" cy="45" r="22" fill="#f6c945" stroke="${INK}" stroke-width="3.5"/>`);
@@ -100,3 +100,51 @@ export function worldOf(game) {
   if (game.kind === 'assessment') return null;
   return { arm: 'orchard', balance: 'river', mind: 'bed', daily: 'cottage' }[game.group] || null;
 }
+
+/* ---------- one drawing for every game and page ---------- */
+
+const L = (d, fill = 'none', w = 2.6) => line(d, w, fill);
+const C = (x, y, r, fill = '#fff', w = 2.6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${INK}" stroke-width="${w}"/>`;
+const fruit = (x, y, r, fill) => C(x, y, r, fill) + L(`M${x} ${y - r} q0 -6 4 -8`) + L(`M${x + 3} ${y - r - 5} q9 -6 13 0 q-7 7 -13 0 Z`, '#b4e09a', 2);
+const bloom = (x, y, r, fill) => [0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="${x}" cy="${y - r * 0.68}" rx="${r * 0.42}" ry="${r * 0.52}" fill="${fill}" stroke="${INK}" stroke-width="2" transform="rotate(${a} ${x} ${y})"/>`).join('') + C(x, y, r * 0.38, '#fff', 2);
+const person = (x, y) => C(x, y, 9) + L(`M${x} ${y + 9} L${x} ${y + 38} M${x} ${y + 38} L${x - 9} ${y + 58} M${x} ${y + 38} L${x + 9} ${y + 58}`);
+const chair = x => L(`M${x} 34 L${x} 78 M${x} 58 L${x + 24} 58 L${x + 24} 78`);
+const hand = (x, y) => L(`M${x} ${y + 22} L${x} ${y} q3 -6 6 0 L${x + 6} ${y + 11} L${x + 6} ${y - 6} q3 -6 6 0 L${x + 12} ${y + 11} L${x + 12} ${y - 3} q3 -6 6 0 L${x + 18} ${y + 13} q10 -9 11 0 L${x + 19} ${y + 28} q-12 10 -19 -6 Z`, '#fff');
+const arrow = (d, head) => L(d) + L(head);
+const finger = d => L(d, 'none', 11) + `<path d="${d}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`;
+
+const ART = {
+  reach: () => hand(24, 40) + fruit(82, 36, 17, '#f4978e') + L('M54 40 l10 -3 M55 50 l11 0'),
+  raise: () => person(44, 24) + L('M44 40 L68 22 L84 16') + L('M44 40 L32 56') + fruit(100, 20, 11, '#f4978e'),
+  bilateral: () => hand(14, 46) + hand(78, 46) + C(30, 24, 13, '#a9d2f5') + C(90, 24, 13, '#a9d2f5') + L('M55 24 l10 0'),
+  shelf: () => L('M14 62 L106 62 M22 62 L22 76 M98 62 L98 76', 'none', 3) + fruit(32, 50, 11, '#f4978e') + fruit(60, 50, 11, '#f6cf65') + fruit(88, 50, 11, '#b4e09a'),
+  paddle: () => `<ellipse cx="50" cy="38" rx="26" ry="22" fill="#f4978e" stroke="${INK}" stroke-width="2.6" transform="rotate(-25 50 38)"/>` + L('M64 57 L78 77', 'none', 7) + C(92, 28, 9, '#f6cf65') + L('M84 46 q10 0 16 -8 M84 58 q16 0 26 -14'),
+  pinch: () => L('M62 36 C40 4 26 30 56 40 C32 44 42 72 62 48 Z', '#cdb8f0') + L('M66 36 C88 4 102 30 72 40 C96 44 86 72 66 48 Z', '#cdb8f0') + L('M64 28 L64 56', 'none', 4) + L('M64 30 q-6 -14 -14 -14 M64 30 q6 -14 14 -14') + L('M18 80 q20 0 34 -12 M28 86 q22 -2 36 -14'),
+  trace: () => `<path d="M16 68 C44 14 56 90 74 46 S98 30 100 24" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="3 8"/>` + C(16, 68, 7, '#f6cf65') + L('M100 24 L100 6 L114 11 L100 16', '#f4978e'),
+  balance: () => L('M30 56 L90 56 L82 80 L38 80 Z', '#e9c08a') + L('M34 64 L86 64 M46 56 L44 80 M60 56 L60 80 M74 56 L76 80', 'none', 1.8) + fruit(58, 28, 12, '#f4978e') + L('M32 14 l0 10 M88 24 l0 10'),
+  rise: () => chair(16) + L('M70 62 L100 62 L95 80 L75 80 Z', '#f0a98c') + L('M85 62 L85 28') + L('M85 46 q-18 2 -18 -12 q16 -2 18 12 Z', '#b4e09a') + L('M85 38 q18 2 18 -12 q-16 -2 -18 12 Z', '#b4e09a') + arrow('M54 62 L54 24', 'M47 31 L54 23 L61 31'),
+  find: () => bloom(28, 52, 17, '#a9d2f5') + bloom(62, 42, 17, '#f4978e') + bloom(96, 58, 17, '#a9d2f5') + C(62, 42, 26, 'none', 2),
+  alternate: () => bloom(32, 46, 19, '#f4978e') + bloom(88, 46, 19, '#b4e09a') + arrow('M46 18 q14 -10 28 0', 'M67 9 L75 19 L63 20') + arrow('M74 76 q-14 10 -28 0', 'M53 85 L45 75 L57 74'),
+  sort: () => bloom(36, 24, 13, '#a9d2f5') + bloom(84, 24, 13, '#f6cf65') + L('M16 52 L56 52 L51 80 L21 80 Z', '#a9d2f5') + L('M64 52 L104 52 L99 80 L69 80 Z', '#f6cf65'),
+  pattern: () => [[30, 10, '#fff'], [64, 10, '#cdb8f0'], [30, 48, '#fff'], [64, 48, '#fff']].map(([x, y, f]) => `<rect x="${x}" y="${y}" width="28" height="32" rx="6" fill="${f}" stroke="${INK}" stroke-width="2.6"/>`).join('') + L('M100 16 l8 -8 M102 28 l12 -2'),
+  tasks: () => L('M34 40 L86 40 C86 70 74 80 60 80 C46 80 34 70 34 40 Z', '#fff') + L('M86 46 q18 -2 14 12 q-4 10 -18 8') + L('M48 30 q-6 -8 0 -16 M62 30 q-6 -8 0 -16 M76 30 q-6 -8 0 -16') + L('M24 84 L96 84'),
+  'as-abduction': () => person(50, 22) + L('M50 38 L84 26') + L('M50 38 L38 60') + arrow('M66 66 q22 -8 22 -28', 'M83 44 L89 36 L93 46'),
+  'as-flexion': () => C(40, 22, 9) + L('M49 19 l7 3 l-7 4') + L('M40 31 L40 60 L40 80 L50 80') + L('M40 38 L80 30') + arrow('M54 68 q28 -6 30 -28', 'M78 46 L84 38 L90 47'),
+  'as-elbow': () => finger('M34 16 L46 62 L90 46') + C(46, 62, 7, '#f6cf65') + arrow('M80 36 q-8 -18 -30 -16', 'M57 13 L49 20 L58 26'),
+  'as-reach': () => person(34, 20) + L('M34 36 L72 36') + arrow('M80 36 L106 36', 'M99 29 L107 36 L99 43') + L('M58 68 L108 68 M58 62 L58 74 M70 64 L70 72 M82 64 L82 72 M94 64 L94 72 M108 62 L108 74', 'none', 2),
+  'as-tapping': () => finger('M16 80 L30 58') + finger('M30 58 C30 30 52 18 76 30') + finger('M30 58 C40 80 66 76 78 56') + L('M88 37 l10 -5 M90 44 l12 0 M88 51 l10 5'),
+  'as-sts': () => chair(18) + arrow('M58 70 L58 30', 'M51 37 L58 29 L65 37') + C(90, 50, 20) + L('M90 38 L90 50 L99 55 M90 30 L90 22 M84 22 L96 22'),
+};
+const TINT = { arm: '#fdecea', balance: '#e3f1f8', mind: '#efe9fb', daily: '#fdf1dc', assess: '#eef3e8' };
+export const gameArtSvg = id => svg(120, 90, (ART[id] || ART.reach)());
+export const tintOf = game => TINT[game.group] || '#f4f3f0';
+
+const PAGE = {
+  home: () => L('M14 30 L14 56 L50 56 L50 30', '#fff') + L('M26 56 L26 40 L38 40 L38 56', '#f6cf65') + L('M6 33 L32 9 L58 33'),
+  people: () => C(23, 22, 11) + L('M6 56 C6 34 40 34 40 56 Z', '#a9d2f5') + C(45, 27, 9) + L('M36 56 C36 40 60 40 58 56 Z', '#f4978e'),
+  garden: () => L('M32 38 L32 60') + L('M32 54 q-16 0 -18 -10 q14 -2 18 10 Z', '#b4e09a', 2) + bloom(32, 25, 20, '#f6cf65'),
+  progress: () => L('M10 8 L10 56 L58 56') + [[18, 38, '#a9d2f5'], [32, 26, '#cdb8f0'], [46, 16, '#b4e09a']].map(([x, y, f]) => `<rect x="${x}" y="${y}" width="9" height="${56 - y}" fill="${f}" stroke="${INK}" stroke-width="2.4"/>`).join(''),
+  therapist: () => L('M14 12 L50 12 L50 58 L14 58 Z', '#fff') + L('M24 12 L24 6 L40 6 L40 12 Z', '#f6cf65') + L('M21 24 L43 24') + L('M19 42 L26 42 L30 33 L35 50 L39 42 L45 42'),
+  settings: () => [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="28" y="6" width="8" height="12" rx="2" fill="#fff" stroke="${INK}" stroke-width="2.4" transform="rotate(${a} 32 32)"/>`).join('') + C(32, 32, 18) + C(32, 32, 7, '#cdb8f0'),
+};
+export const pageArtSvg = id => svg(64, 64, (PAGE[id] || PAGE.home)());

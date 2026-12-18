@@ -255,7 +255,7 @@ function render() {
     const host = h('div', {}, h('p', { class: 'muted' }, 'Loading the recording...'));
     if (showGraph) {
       body.push(h('section', { class: 'panel-flat' }, h('h2', {}, 'Recorded movement'),
-        h('p', { class: 'muted' }, 'Joint angle (blue: shoulder, or elbow bend for elbow tests) and hand speed (red) through the session. Grey bands are the repetitions. Gaps mean the camera lost the body.'),
+        h('p', { class: 'muted' }, 'Joint angle (green: shoulder, or elbow bend for elbow tests) and hand speed (red) through the session. Grey bands are the repetitions. Gaps mean the camera lost the body.'),
         reps.some(r => r.side) && h('div', { class: 'no-print' }, select('Arm shown', state.side || 'right', [['left', 'Left'], ['right', 'Right']], v => pick('side', v))), host));
       viewer(host, cur);
     }

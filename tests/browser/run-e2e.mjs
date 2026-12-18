@@ -190,13 +190,15 @@ async function cursorScenario() {
 }
 async function tourScenario() {
   const out = process.env.E2E_SHOTS;
-  const shot = async (name, h = 1000) => { await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(400); const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(path.join(out, name), Buffer.from(r.result.data, 'base64')); };
+  const shot = async (name, h = 1000) => { await send('Emulation.setDeviceMetricsOverride', { width: Number(process.env.E2E_WIDTH) || 1280, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(400); const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(path.join(out, name), Buffer.from(r.result.data, 'base64')); };
   await go(`${base}/index.html`);
-  await run(`localStorage.clear(); localStorage.setItem('cognicare_settings', JSON.stringify({ enableSound: false, enableVoice: false, researchMode: true }));
+  await run(`localStorage.clear(); localStorage.setItem('cognicare_settings', JSON.stringify({ enableSound: false, enableVoice: false, researchMode: true, darkMode: ${!!process.env.E2E_DARK} }));
     localStorage.setItem('cognicare_patients', JSON.stringify([{ id: 'p1', code: 'P01', name: 'Demo Patient', affectedSide: 'right', createdAt: new Date().toISOString() }])); localStorage.setItem('cognicare_active_patient', JSON.stringify('p1')); true`);
   await run(`localStorage.setItem('cognicare_sessions', JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ id: 's' + i, patientId: 'p1', schemaVersion: 2, completed: true, completionTime: 60, accuracy: 80, gameType: ['movement-arm-raise', 'cognitive-find', 'balance-weight-shift', 'cognitive-task-sequence'][i % 4], date: new Date(Date.now() - i * 43200000).toISOString() })))); true`);
   for (const [file, name] of [['index.html', 'landing'], ['home.html', 'home'], ['garden.html', 'garden'], ['patient.html', 'patients'], ['reports.html', 'progress'], ['settings.html', 'settings'], ['clinic.html', 'clinic'], ['validate.html', 'validate'], ['play.html?game=as-sts', 'play-sts'], ['play.html?game=find', 'play-find']]) {
     await go(`${base}/${file}`); await sleep(1200); await shot(`tour-${name}.png`);
+    const wide = await run(`[...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && !e.closest('.table-wrap, .side-scroll, .l-window, .garden-scene, .page-cover')).map(e => e.tagName + '.' + e.className).slice(0, 4).join(', ')`);
+    check(!wide, `${name}: nothing runs off the side` + (wide ? ': ' + wide : ''));
   }
 }
 async function validateScenario() {
