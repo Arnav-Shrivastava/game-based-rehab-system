@@ -17,7 +17,7 @@ const isOld = s => !(s.schemaVersion >= 2);
 export function sessionKey(s) {
   const type = s.gameType || 'therapy';
   if (isOld(s)) return 'old:' + type + (type === 'therapy' || type === 'cognitive-level' ? ':' + s.level : '');
-  return type + (s.inputMode === 'touch' ? ':touch' : '') + (s.handInput ? ':camera' : '') + (s.posture ? ':' + s.posture : '') + (s.taskId ? ':' + s.taskId : '')
+  return type + (s.inputMode === 'touch' ? ':touch' : '') + (s.handInput ? ':camera' : '') + (s.thinkTask ? ':dual' : '') + (s.posture ? ':' + s.posture : '') + (s.taskId ? ':' + s.taskId : '')
     + (s.side && s.side !== 'both' ? ':' + s.side : '') + (s.mode === 'clinical' ? ':clinical' : '');
 }
 export function sessionLabel(s) {
@@ -27,7 +27,7 @@ export function sessionLabel(s) {
     return name + (name === 'Colour levels' ? ` ${s.level ?? ''}` : '') + ' (old version)';
   }
   const g = gameByType(type);
-  const note = [s.inputMode === 'touch' ? 'touch' : s.handInput ? 'hand over camera' : s.posture || s.taskName || (s.side && s.side !== 'both' ? s.side : ''), s.mode === 'clinical' ? 'clinical' : ''].filter(Boolean).join(', ');
+  const note = [s.inputMode === 'touch' ? 'touch' : s.handInput ? 'hand over camera' : s.posture || s.taskName || (s.side && s.side !== 'both' ? s.side : ''), s.thinkTask ? 'with thinking task' : '', s.mode === 'clinical' ? 'clinical' : ''].filter(Boolean).join(', ');
   return (g ? g.name : type) + (note ? ` (${note})` : '');
 }
 export function headline(s) {
@@ -87,4 +87,26 @@ export function repsToCsv(sessions, patients) {
   const rows = sessions.flatMap(s => (Array.isArray(s.reps) ? s.reps : []).map((r, i) => ({ patientCode: code.get(s.patientId) || 'unknown', date: s.date, game: sessionLabel(s), difficulty: s.difficulty, rep: i + 1, ...r })));
   const head = [...new Set(rows.flatMap(r => Object.keys(r)))];
   return [head, ...rows.map(r => head.map(k => r[k]))].map(r => r.map(csvCell).join(',')).join('\r\n');
+}
+
+/** Measures compared between reaching with and without a thinking task. */
+export const DUAL_MEASURES = [
+  ['reactionTime', 'Time to target', ' ms'], ['reachMax', 'Furthest reach', ' shoulder widths'], ['peakSpeedMean', 'Peak hand speed', ' shoulder widths per s'],
+  ['sparcMean', 'Smoothness (nearer 0 is smoother)', ''], ['pathRatioMean', 'Path straightness (1 is straight)', ''], ['trunkDispMax', 'Body movement during reach', '\u00B0'], ['accuracy', 'Accuracy', '%'],
+];
+/**
+ * The latest finished Reach & Pop without the thinking task against the latest one with it, for the same hand and mode.
+ * changePct is how much the value changed with the task (positive = larger). Purely descriptive: no judgement, no norms.
+ */
+export function dualCompare(sessions) {
+  const done = sessions.filter(s => s.schemaVersion >= 2 && s.gameType === 'movement-reach-pop' && counted(s));
+  const withTask = done.filter(s => s.thinkTask).pop();
+  if (!withTask) return null;
+  const single = done.filter(s => !s.thinkTask && (s.side ?? null) === (withTask.side ?? null) && (s.mode ?? null) === (withTask.mode ?? null)).pop();
+  if (!single) return { single: null, dual: withTask, rows: [] };
+  const rows = DUAL_MEASURES.filter(([k]) => single[k] != null && withTask[k] != null).map(([key, label, unit]) => ({
+    key, label, unit, single: single[key], dual: withTask[key],
+    changePct: single[key] ? Math.round(100 * (withTask[key] - single[key]) / Math.abs(single[key])) : null,
+  }));
+  return { single, dual: withTask, rows };
 }

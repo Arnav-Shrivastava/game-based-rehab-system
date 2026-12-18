@@ -17,7 +17,11 @@ const ok = (p, ...ks) => !!p && ks.every(k => p[k] && p[k].v >= VIS);
 const median = xs => percentile(xs.filter(x => x != null), 50);
 
 export function bodyScale(p, view = 'front') {
-  if (view === 'side') return ok(p, 'lsh', 'rsh', 'lhip', 'rhip') ? dist(mid(p.lsh, p.rsh), mid(p.lhip, p.rhip)) : null;
+  if (view === 'side') {
+    if (ok(p, 'lsh', 'rsh', 'lhip', 'rhip')) return dist(mid(p.lsh, p.rsh), mid(p.lhip, p.rhip));
+    const c = ['l', 'r'].find(x => ok(p, x + 'sh', x + 'hip')); // side-on the far shoulder or hip is often hidden
+    return c ? dist(p[c + 'sh'], p[c + 'hip']) : null;
+  }
   return ok(p, 'lsh', 'rsh') ? dist(p.lsh, p.rsh) : null;
 }
 
@@ -164,23 +168,29 @@ export function sessionSummary(reps) {
   };
 }
 
-/** Data-quality record for a whole recording. */
-export function sessionQuality(frames, { needs = [], brightnessMin = null, width = null } = {}) {
+/**
+ * Data-quality record for a whole recording. Side-on, the two shoulders overlap, so distance is judged from the
+ * shoulder-to-hip length against the picture height (the same limits as the camera check) and tilt is not judged.
+ */
+export function sessionQuality(frames, { needs = [], brightnessMin = null, width = null, height = null, view = 'front' } = {}) {
   const n = frames.length;
   if (n < 2) return { ok: false, issues: ['no movement recorded'], fps: null, visiblePct: null, tiltDeg: null, distancePct: null, brightness: round(brightnessMin, 0) };
   const span = (frames[n - 1].t - frames[0].t) / 1000, fps = span > 0 ? (n - 1) / span : null;
   const keys = needs.length ? needs : ['lsh', 'rsh'];
-  const visiblePct = Math.round(100 * frames.filter(f => ok(f.pose, ...keys)).length / n);
-  const tilts = frames.filter(f => ok(f.pose, 'lsh', 'rsh')).map(f => Math.atan2(f.pose.rsh.y - f.pose.lsh.y, Math.abs(f.pose.rsh.x - f.pose.lsh.x)) * 180 / Math.PI);
+  const side = view === 'side';
+  const inView = f => side && !needs.length ? ok(f.pose, 'lsh', 'lhip') || ok(f.pose, 'rsh', 'rhip') : ok(f.pose, ...keys);
+  const visiblePct = Math.round(100 * frames.filter(inView).length / n);
+  const tilts = side ? [] : frames.filter(f => ok(f.pose, 'lsh', 'rsh')).map(f => Math.atan2(f.pose.rsh.y - f.pose.lsh.y, Math.abs(f.pose.rsh.x - f.pose.lsh.x)) * 180 / Math.PI);
   const tiltDeg = tilts.length ? round(median(tilts), 1) : null;
-  const widths = frames.filter(f => ok(f.pose, 'lsh', 'rsh')).map(f => dist(f.pose.lsh, f.pose.rsh));
-  const distancePct = widths.length && width ? Math.round(100 * median(widths) / width) : null;
+  const sizes = side ? frames.map(f => bodyScale(f.pose, 'side')).filter(x => x) : frames.filter(f => ok(f.pose, 'lsh', 'rsh')).map(f => dist(f.pose.lsh, f.pose.rsh));
+  const against = side ? height : width, [near, far] = side ? [12, 60] : [8, 40];
+  const distancePct = sizes.length && against ? Math.round(100 * median(sizes) / against) : null;
   const issues = [];
   if (fps != null && fps < 12) issues.push(`low frame rate (${Math.round(fps)} per second)`);
   if (visiblePct < 80) issues.push(`body often out of view (${visiblePct}% visible)`);
   if (brightnessMin != null && brightnessMin < 50) issues.push('low light');
   if (tiltDeg != null && Math.abs(tiltDeg) > 8) issues.push(`camera tilted (${tiltDeg} degrees)`);
-  if (distancePct != null && (distancePct < 8 || distancePct > 40)) issues.push(distancePct < 8 ? 'too far from the camera' : 'too close to the camera');
+  if (distancePct != null && (distancePct < near || distancePct > far)) issues.push(distancePct < near ? 'too far from the camera' : 'too close to the camera');
   return { ok: issues.length === 0, issues, fps: round(fps, 0), visiblePct, tiltDeg, distancePct, brightness: round(brightnessMin, 0) };
 }
 

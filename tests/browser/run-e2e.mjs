@@ -1,6 +1,6 @@
 /**
  * End-to-end check in headless Chrome, with a simulated person (see fake-tracker.js).
- * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|clinical|assess|elbow|shelf|paddle|sts|rise|plan|cursor|validate] [more...]
+ * Usage: node tests/browser/run-e2e.mjs [models|raise|reach|clinical|assess|elbow|shelf|paddle|sts|rise|reachfwd|tapping|pinch|dual|plan|cursor|validate|tour] [more...]
  * Needs Chrome and Node 22. Starts its own tiny web server. Exits with 1 if anything fails.
  * Optional: CHROME=path to chrome.exe, E2E_TMP=folder for Chrome's temporary profile.
  */
@@ -68,7 +68,31 @@ const NEW = {
   paddle: { game: 'paddle', fake: 'paddle', opts: { side: 'right', speed: 'normal', minutes: 1 } },
   sts: { game: 'as-sts', fake: 'sts', opts: {} },
   rise: { game: 'rise', fake: 'sts', opts: { reps: 3 } },
+  reachfwd: { game: 'as-reach', fake: 'reachfwd', opts: { side: 'right' } },
+  tapping: { game: 'as-tapping', fake: 'raise', opts: { side: 'right' }, hand: true },
+  pinch: { game: 'pinch', fake: 'raise', opts: { size: 'large', speed: 'slow', minutes: 1, level: 'easy' }, hand: true },
+  dual: { game: 'reach', fake: 'reach', opts: { side: 'right', minutes: 1, size: 'large', speed: 'normal', level: 'easy', think: 'colour' } },
 };
+/** A hand in the page: opens and closes as asked in calibration, then taps, or finds the butterfly by its wing colour and pinches it. */
+const HANDS = `(() => {
+  const t0 = performance.now();
+  window.__handScreen = { x: 300, y: 300 };
+  window.__hands = setInterval(() => {
+    const overlay = document.getElementById('overlay'), cue = overlay.hidden ? '' : overlay.innerText, beat = Math.floor((performance.now() - t0) / 250) % 2;
+    if (/as wide as/.test(cue)) window.__gap = 1.2;
+    else if (/as close as/.test(cue)) window.__gap = 0.1;
+    else window.__gap = beat ? 0.1 : 1.2;
+    const c = document.getElementById('view'), st = document.getElementById('stage').getBoundingClientRect();
+    if (!overlay.hidden || !c.width) return;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, wings = [[224,106,122],[127,168,232],[246,201,69],[169,143,214]];
+    let x = 0, y = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4 * 7) {
+      if (d[i + 3] === 255 && wings.some(w => Math.abs(d[i] - w[0]) < 4 && Math.abs(d[i + 1] - w[1]) < 4 && Math.abs(d[i + 2] - w[2]) < 4)) { x += (i / 4) % c.width; y += Math.floor(i / 4 / c.width); n++; }
+    }
+    if (n > 20 && (performance.now() - t0) % 2000 < 1900) window.__handScreen = { x: x / n * st.width / c.width, y: y / n * st.height / c.height };
+  }, 80);
+  return true;
+})()`;
 const SETUP = (scenario, extra = {}) => `(() => {
   localStorage.clear();
   const opts = { raise: { side: 'right', reps: 4, level: 'easy' }, reach: { side: 'right', minutes: 1, size: 'large', speed: 'normal', level: 'easy' } };
@@ -259,12 +283,17 @@ for (const scenario of scenarios) {
   await go(`${base}/tests/browser/play-fake.html?game=${game}`);
   for (let i = 0; i < 40 && !(await run(`!!document.getElementById('btn-start')`)); i++) await sleep(500); // slower on a real network
   await run(`window.__scenario = '${fake}'; document.querySelector('input[type=checkbox]').checked = false; document.getElementById('btn-start').click(); true`);
+  if (nw?.hand) await run(HANDS);
   let session = null;
   const seen = new Set();
   for (let s = 0; s < 150 && !session; s++) {
     await sleep(1000);
     const say = await run(`(document.getElementById('say')?.textContent || '') + ' | ' + (document.getElementById('overlay')?.hidden ? '' : document.getElementById('overlay').innerText.replace(/\\s+/g, ' ').slice(0, 70))`);
     if (!seen.has(say)) { seen.add(say); console.log(`  ${String(s).padStart(3)}s  ${say}`); }
+    if (process.env.E2E_SHOTS && s === 14) {
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(process.env.E2E_SHOTS, `play-${scenario}.png`), Buffer.from(shot.result.data, 'base64'));
+    }
     if (fake === 'sts' && /Stand up and sit down/.test(say)) await run(`window.__stsGo ??= performance.now(); true`);
     session = JSON.parse(await run(`localStorage.getItem('cognicare_sessions')`) || 'null')?.[0] || null;
   }
@@ -273,7 +302,7 @@ for (const scenario of scenarios) {
     console.log('  summary:', JSON.stringify({ accuracy: session.accuracy, correct: session.correct, wrong: session.wrong, repsGood: session.repsGood, repsTotal: session.repsTotal,
       romMean: session.romMean, sparcMean: session.sparcMean, velPeaksMean: session.velPeaksMean, trunkDispMax: session.trunkDispMax, peakSpeedMean: session.peakSpeedMean, comfortMax: session.comfortMax, cycleTime: session.cycleTime, quality: session.quality }));
     if (!nw) check(Array.isArray(session.reps) && session.reps.length > 0, `repetitions were cut out (${session.reps?.length ?? 0})`);
-    check(session.quality && typeof session.quality.ok === 'boolean', 'a data-quality record was saved');
+    if (!nw?.hand) check(session.quality && typeof session.quality.ok === 'boolean', 'a data-quality record was saved');
     if (nw) {
       check(session.completed === true, `the ${nw.game} session finished (${session.endReason})`);
       if (scenario === 'assess' || scenario === 'elbow') {
@@ -282,6 +311,17 @@ for (const scenario of scenarios) {
         check(session.holdSd != null && session.holdSd < 3, `holds were steady (${session.holdSd})`);
         check(session.accuracy == null, 'an assessment has no accuracy score');
       }
+      if (scenario === 'reachfwd') {
+        check(session.assessHolds === 3, `three reaches were captured (${session.assessHolds})`);
+        check(Math.abs(session.reachFwdMax - 0.3) <= 0.03, `the reach is about 0.3 trunk lengths (${session.reachFwdMax})`);
+      }
+      if (scenario === 'tapping') {
+        check(session.tapCount >= 16 && session.tapCount <= 22, `about 20 taps in 10 seconds (${session.tapCount})`);
+        check(Math.abs(session.tapRate - 2) <= 0.2, `about 2 taps a second (${session.tapRate})`);
+        check(Math.abs(session.tapAmp - 1.2) <= 0.1 && session.tapRhythmCv <= 15, `size and rhythm (${session.tapAmp}, ${session.tapRhythmCv}%)`);
+      }
+      if (scenario === 'pinch') check(session.correct >= 3 && session.pinches >= session.correct, `butterflies were caught by pinching (${session.correct} of ${session.pinches} pinches)`);
+      if (scenario === 'dual') check(session.thinkTask === 'colour' && session.correct > 0 && session.thinkErrors >= 0, `the thinking task was recorded (${session.correct} right, ${session.thinkErrors} wrong colour)`);
       if (scenario === 'shelf') { check(session.correct >= 3, `fruit was picked (${session.correct} of 4)`); check(session.peakAngle >= 85, `highest raise recorded (${session.peakAngle})`); }
       if (scenario === 'paddle') { check(session.accuracy != null && session.correct > 0, `beats were hit (${session.correct} hit, ${session.wrong} missed)`); }
       if (scenario === 'sts' || scenario === 'rise') {
@@ -304,9 +344,14 @@ for (const scenario of scenarios) {
       check(session.reps?.some(r => r.dir != null && r.dist != null), 'reach direction and distance were recorded');
     }
     await sleep(500);
-    const trace = await run(`new Promise(res => { const r = indexedDB.open('cognicare_traces', 1); r.onsuccess = () => { const q = r.result.transaction('traces').objectStore('traces').get(${JSON.stringify(session.id)}); q.onsuccess = () => res(q.result ? { n: q.result.n, markers: q.result.markers.length, bytes: q.result.XY.byteLength, patient: q.result.patientId } : null); }; r.onerror = () => res(null); })`);
-    check(!!trace && trace.n > 100, `movement recording saved in IndexedDB (${trace ? trace.n + ' frames, ' + trace.markers + ' markers' : 'missing'})`);
-    check(JSON.parse(await run(`localStorage.getItem('cognicare_sessions')`))[0].hasTrace === true, 'session is flagged as having a recording');
+    const trace = nw?.hand ? null : await run(`new Promise(res => { const r = indexedDB.open('cognicare_traces', 1); r.onsuccess = () => { const q = r.result.transaction('traces').objectStore('traces').get(${JSON.stringify(session.id)}); q.onsuccess = () => res(q.result ? { n: q.result.n, markers: q.result.markers.length, bytes: q.result.XY.byteLength, patient: q.result.patientId } : null); }; r.onerror = () => res(null); })`);
+    if (!nw?.hand) check(!!trace && trace.n > 100, `movement recording saved in IndexedDB (${trace ? trace.n + ' frames, ' + trace.markers + ' markers' : 'missing'})`);
+    if (!nw?.hand) check(JSON.parse(await run(`localStorage.getItem('cognicare_sessions')`))[0].hasTrace === true, 'session is flagged as having a recording');
+    const garden = await run(`(document.querySelector('.panel-result .garden-scene')?.querySelectorAll('.g-plant').length) || 0`);
+    check(garden === 1, `the result screen shows the new plant (${garden})`);
+  }
+  if (session && scenario === 'dual') { // a plain session to compare with
+    await run(`(() => { const s = JSON.parse(localStorage.getItem('cognicare_sessions')); s.unshift({ ...s[0], id: 'plain', thinkTask: undefined, thinkErrors: undefined, reactionTime: 900, date: new Date(Date.now() - 86400000).toISOString() }); localStorage.setItem('cognicare_sessions', JSON.stringify(s)); return true; })()`);
   }
   if (session) {
     await go(`${base}/clinic.html`);
@@ -314,9 +359,11 @@ for (const scenario of scenarios) {
     const page = await run(`({ tiles: document.querySelectorAll('.tile').length, rows: document.querySelectorAll('table tbody tr').length,
       canvases: document.querySelectorAll('canvas').length, loading: document.body.innerText.includes('Loading the recording'), nodata: document.body.innerText.includes('No movement data yet') })`);
     check(page.tiles >= (nw ? 2 : 5) && !page.nodata, `therapist view shows the session (${page.tiles} tiles)`);
-    check(page.rows === (session.reps?.length ?? 0), `therapist view lists every repetition (${page.rows})`);
+    if (scenario === 'dual') check(await run(`document.body.innerText.includes('Reaching with and without a thinking task') && document.body.innerText.includes('Time to target')`), 'the therapist view compares with and without the task');
+    else check(page.rows === (session.reps?.length ?? 0), `therapist view lists every repetition (${page.rows})`);
+    if (nw?.hand) { check(page.canvases === 0, 'no arm graph for a hand game'); }
     const sitting = scenario === 'sts' || scenario === 'rise'; // no arm-angle graph for a sit-to-stand
-    check((sitting ? page.canvases === 0 : page.canvases >= 1) && !page.loading, `the recorded movement is ${sitting ? 'not drawn as an arm graph' : 'drawn'} (${page.canvases} charts)`);
+    if (!nw?.hand) check((sitting ? page.canvases === 0 : page.canvases >= 1) && !page.loading, `the recorded movement is ${sitting ? 'not drawn as an arm graph' : 'drawn'} (${page.canvases} charts)`);
     if (process.env.E2E_SHOTS) {
       const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
       fs.writeFileSync(path.join(process.env.E2E_SHOTS, `clinic-${scenario}.png`), Buffer.from(shot.result.data, 'base64'));

@@ -7,7 +7,7 @@ import { Tracker, POSE } from '../../js/games/tracker.js';
 
 const W = 640, H = 480;
 const P = (x, y) => ({ x, y, v: 1 });
-const paddle = { flex: 0, want: 0, t: 0 };
+const paddle = { flex: 0, want: 0, t: 0 }, ahead = { u: 0, t: 0 };
 const mj = t => { t = Math.min(1, Math.max(0, t)); return 10 * t ** 3 - 15 * t ** 4 + 6 * t ** 5; };
 
 /** Arm angle (degrees from the trunk) at time t seconds, in a 5 s cycle: up, hold, down, rest. */
@@ -24,7 +24,16 @@ export function skeleton(t, scenario = window.__scenario || 'raise') {
   const pose = { nose: P(320, 120), lsh: sh.l, rsh: sh.r, lhip: hip.l, rhip: hip.r,
     lel: P(400, 310), lwr: P(400, 410), lidx: P(400, 425), lkn: P(400, 520), rkn: P(240, 520), lan: P(400, 600), ran: P(240, 600) };
   let wrist;
-  if (scenario === 'reach') {
+  if (scenario === 'reachfwd') {
+    // side-on, right arm straight out in front; reaches 60 px (0.3 trunk lengths) further while the screen says "Reach forward as far"
+    const want = /Reach forward as far/.test(document.getElementById('say')?.textContent || '') && document.getElementById('overlay')?.hidden ? 1 : 0;
+    ahead.u += (want - ahead.u) * (1 - Math.exp(-Math.max(0, t - ahead.t) / 0.25)); ahead.t = t;
+    const x = 280, y = 200, wx = x + 200 + 60 * ahead.u;
+    for (const k of ['lsh', 'rsh']) pose[k] = P(x, y);
+    for (const k of ['lhip', 'rhip']) pose[k] = P(x, y + 200);
+    pose.rel = P((x + wx) / 2, y); pose.rwr = P(wx, y); pose.ridx = P(wx + 12, y);
+    return pose;
+  } else if (scenario === 'reach') {
     const a = (-20 + 55 * Math.sin(1.1 * t)) * Math.PI / 180, R = 140 + 50 * Math.sin(0.7 * t);
     wrist = P(sh.r.x - R * Math.cos(a), sh.r.y + R * Math.sin(a));
     pose.rel = P((sh.r.x + wrist.x) / 2, (sh.r.y + wrist.y) / 2 + 10);
@@ -79,7 +88,8 @@ Tracker.prototype.start = async function start(mode) {
       const at = window.__handScreen, r = document.getElementById('stage').getBoundingClientRect();
       const k = Math.max(r.width / W, r.height / H), ox = (r.width - W * k) / 2, oy = (r.height - H * k) / 2;
       const tip = at ? { x: (r.width - at.x - ox) / k, y: (at.y - oy) / k, v: 1 } : null;
-      this.latest = { t: now, w: W, h: H, pose: null, world: null, hand: tip ? { side: 'right', tip, thumb: { ...tip, x: tip.x + 20 }, palm: 90 } : null };
+      const gap = window.__gap ?? 20 / 90; // thumb to finger, in palm lengths
+      this.latest = { t: now, w: W, h: H, pose: null, world: null, hand: tip ? { side: 'right', tip, thumb: { ...tip, x: tip.x + gap * 90 }, palm: 90 } : null };
     } else this.latest = { t: now, w: W, h: H, pose: skeleton((now - t0) / 1000), world: null, hand: null };
     this.onSample?.(this.latest);
   }, 1000 / 30);

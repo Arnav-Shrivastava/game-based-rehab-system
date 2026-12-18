@@ -3,7 +3,7 @@ import { UI } from '../ui.js';
 import { h, fill, $ } from '../dom.js';
 import { icon } from '../icons.js';
 import { mountShell } from '../shell.js';
-import { gameById, CLINICAL } from '../games/registry.js';
+import { gameById, CLINICAL, childPreset } from '../games/registry.js';
 import { Runner } from '../games/runner.js';
 import { autoDifficulty, DIFFICULTIES } from '../core/progress.js';
 import { nextInPlan, clearPlan } from './plan.js';
@@ -36,6 +36,8 @@ function setup() {
     options[o.key] = o.choices.some(([v]) => v === saved[o.key]) ? saved[o.key] : weak;
   }
   let level = saved.level || 'auto';
+  const child = !!patient.child && game.kind !== 'assessment';
+  if (child) { Object.assign(options, childPreset(game)); level = 'easy'; }
   const firstTime = !mine.some(s => s.schemaVersion >= 2 && s.completed !== false);
   const practice = h('input', { type: 'checkbox', checked: firstTime });
   const next = gameById(nextInPlan(game.id));
@@ -81,6 +83,7 @@ function setup() {
         choiceRow('Difficulty', [['auto', `Automatic (${cap(auto)})`], ...DIFFICULTIES.map(d => [d, cap(d)])], level, v => { level = v; }),
         game.options.map(o => choiceRow(o.label, o.choices, options[o.key], v => { options[o.key] = v; showNote(); })),
         note, clinicalNote, game.caution && h('p', { class: 'caution' }, game.caution),
+        child && h('p', { class: 'muted' }, 'Child-friendly preset is on for this patient: easy, with bigger targets and shorter, slower rounds where the game offers them. An adult should stay with the child. Not tested with children.'),
         h('label', { class: 'check' }, practice, 'Practise for 20 seconds first (not scored)'),
         h('button', { id: 'btn-start', class: 'btn btn-primary btn-big wide', onclick: start }, icon('play'), 'Start'),
         next && h('p', { class: 'muted' }, 'Next: ' + next.name))));

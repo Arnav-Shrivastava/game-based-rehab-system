@@ -5,7 +5,7 @@ import { UI } from '../ui.js';
 import { h, fill, $ } from '../dom.js';
 import { icon } from '../icons.js';
 import { mountShell } from '../shell.js';
-import { sessionKey, sessionLabel, counted, repsToCsv, headline } from '../core/progress.js';
+import { sessionKey, sessionLabel, counted, repsToCsv, headline, dualCompare } from '../core/progress.js';
 import { FIELDS, GAMES, gameByType, gameById } from '../games/registry.js';
 import { SCALES, makeItem, optionsFor, checkTarget, applyToOptions, makeScore, scoresOf, scaleNames, headlineOf } from '../core/prescription.js';
 import { setPlan } from './plan.js';
@@ -17,7 +17,7 @@ const state = { patient: Storage.getActivePatient()?.id || '', game: '', session
 let charts = [];
 const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
 const byDate = list => [...list].sort((a, b) => new Date(a.date) - new Date(b.date));
-const has = s => s.schemaVersion >= 2 && (s.reps?.length || s.quality || gameByType(s.gameType)?.camera === 'pose');
+const has = s => s.schemaVersion >= 2 && (s.reps?.length || s.quality || gameByType(s.gameType)?.camera === 'pose' || gameByType(s.gameType)?.kind === 'assessment' || gameByType(s.gameType)?.id === 'pinch');
 /** Descriptive fields that are not measurements, left out of the tiles. */
 const PLAIN = new Set(['side', 'posture', 'inputMode', 'handUsed', 'trackingPct', 'pain', 'fatigue']);
 const show = (v, unit = '') => v == null ? 'No data' : v + unit;
@@ -169,6 +169,18 @@ function planPanel(patient, all) {
         h('button', { class: 'btn btn-primary', disabled: !items.length, onclick: start }, icon('play'), 'Start the plan'))));
 }
 
+function dualPanel(all) {
+  const c = dualCompare(all);
+  if (!c) return null;
+  return h('section', { class: 'panel-flat' }, h('h2', {}, 'Reaching with and without a thinking task'),
+    !c.single ? h('p', { class: 'muted' }, 'Play Reach & Pop once with the thinking task set to "None", same hand and mode, to compare.')
+      : [h('p', { class: 'muted' }, `Reach & Pop on ${UI.formatDate(c.single.date)} without the task, and on ${UI.formatDate(c.dual.date)} with "pop only the blue ones". One session each, so differences can also come from tiredness or practice. No normal values are built in.`),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+          h('thead', {}, h('tr', {}, ['Measure', 'Without', 'With task', 'Change'].map(t => h('th', { scope: 'col' }, t)))),
+          h('tbody', {}, c.rows.map(r => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', {}, r.single + r.unit), h('td', {}, r.dual + r.unit),
+            h('td', {}, r.changePct == null ? 'No data' : (r.changePct > 0 ? '+' : '') + r.changePct + '%'))))))]);
+}
+
 function scoresPanel(patient) {
   const scores = [...(patient.clinicalScores || [])].sort((a, b) => b.date.localeCompare(a.date)), names = scaleNames(scores);
   const save = list => { Storage.updatePatient(patient.id, { clinicalScores: list }); render(); };
@@ -239,7 +251,7 @@ function render() {
       const charts2 = [b.key !== 'accuracy' && trend(b.label, done, b.key, b.unit), trend('Accuracy', done, 'accuracy', '%')].filter(Boolean);
       if (charts2.length) body.push(h('div', { class: 'charts' }, charts2));
     }
-    const showGraph = !!g && ['arm', 'assess'].includes(g.group) && g.id !== 'as-sts';
+    const showGraph = !!g && g.camera === 'pose' && ['arm', 'assess'].includes(g.group) && g.id !== 'as-sts';
     const host = h('div', {}, h('p', { class: 'muted' }, 'Loading the recording...'));
     if (showGraph) {
       body.push(h('section', { class: 'panel-flat' }, h('h2', {}, 'Recorded movement'),
@@ -253,7 +265,7 @@ function render() {
   }
 
   const person = state.patient ? Storage.getPatientById(state.patient) : null;
-  if (person) body.push(planPanel(person, Storage.getSessionsForPatient(person.id)), scoresPanel(person));
+  if (person) body.push(dualPanel(Storage.getSessionsForPatient(person.id)), planPanel(person, Storage.getSessionsForPatient(person.id)), scoresPanel(person));
 
   fill($('main'),
     h('div', { class: 'title-row' }, h('div', {}, h('h1', {}, 'Therapist view'),

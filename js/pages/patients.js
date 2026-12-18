@@ -44,12 +44,13 @@ function edit(p) {
   const therapist = h('input', { class: 'input', value: p?.therapist || '', maxLength: 80 });
   const diagnosis = h('input', { class: 'input', value: p?.diagnosis || '', maxLength: 200 });
   const notes = h('textarea', { class: 'input', rows: 3 }, p?.notes || '');
+  const child = h('input', { type: 'checkbox', checked: !!p?.child });
   gender.required = true;
   const d = h('dialog', { class: 'dialog' }, h('h2', {}, p ? 'Edit patient' : 'Add patient'),
     h('form', { onsubmit: e => {
       e.preventDefault();
       const data = { name: name.value.trim(), age: parseInt(age.value, 10), gender: gender.value, affectedSide: side.value,
-        therapist: therapist.value.trim(), diagnosis: diagnosis.value.trim(), notes: notes.value.trim() };
+        therapist: therapist.value.trim(), diagnosis: diagnosis.value.trim(), notes: notes.value.trim(), child: child.checked };
       if (!data.name) return name.focus();
       if (p) Storage.updatePatient(p.id, data);
       else Storage.addPatient(data);
@@ -62,6 +63,7 @@ function edit(p) {
       h('div', { class: 'two' }, field('Age', age), field('Gender', gender)),
       h('div', { class: 'two' }, field('Weaker side', side), field('Therapist', therapist)),
       field('Diagnosis', diagnosis), field('Notes', notes),
+      h('label', { class: 'check' }, child, 'Child-friendly games: bigger targets, shorter and slower rounds'),
       h('div', { class: 'row end' }, h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, 'Cancel'),
         h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save'))));
   d.addEventListener('close', () => d.remove());

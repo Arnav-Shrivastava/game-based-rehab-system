@@ -19,7 +19,7 @@ export function compact(rep) {
   return out;
 }
 
-export function analyse(trace, gameId, { needs = [], brightnessMin = null } = {}) {
+export function analyse(trace, gameId, { needs = [], brightnessMin = null, view = 'front' } = {}) {
   const frames = decodeFrames(trace), kind = KINDS[gameId] || null, reps = [];
   const nearest = t => frames.reduce((b, f) => !b || Math.abs(f.t - t) < Math.abs(b.t - t) ? f : b, null);
   if (kind === 'raise') {
@@ -40,6 +40,6 @@ export function analyse(trace, gameId, { needs = [], brightnessMin = null } = {}
   return {
     reps,
     summary: reps.length ? sessionSummary(reps) : {},
-    quality: sessionQuality(frames, { needs, brightnessMin, width: trace.meta.w }),
+    quality: sessionQuality(frames, { needs, brightnessMin, view, width: trace.meta.w, height: trace.meta.h }),
   };
 }

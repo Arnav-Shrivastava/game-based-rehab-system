@@ -24,7 +24,7 @@ test('camera games say which view they need; side-on games do not require both s
     assert.ok(Array.isArray(g.needs), `${g.id} needs`);
     if (g.view === 'side') assert.deepEqual(g.needs, [], `${g.id}: side-on, shoulders overlap`);
   }
-  for (const g of GAMES.filter(x => x.kind === 'assessment')) assert.ok(g.view, `${g.id} has a view`);
+  for (const g of GAMES.filter(x => x.kind === 'assessment' && x.camera === 'pose')) assert.ok(g.view, `${g.id} has a view`);
 });
 
 test('the new tests and games are present', () => {
@@ -39,4 +39,14 @@ test('every game module loads and exports create', async () => {
   globalThis.Image = class { set src(v) {} };
   globalThis.document = { getElementById: () => null };
   for (const g of GAMES) { const m = await g.load(); assert.equal(typeof m.create, 'function', g.id); }
+});
+
+test('the child preset only picks values the game offers, and never changes a test', async () => {
+  const { childPreset } = await import('../js/games/registry.js');
+  for (const g of GAMES) {
+    const preset = childPreset(g);
+    if (g.kind === 'assessment') assert.deepEqual(preset, {}, g.id);
+    for (const [k, v] of Object.entries(preset)) assert.ok(g.options.find(o => o.key === k).choices.some(([c]) => c === v), `${g.id} ${k}`);
+  }
+  assert.deepEqual(childPreset(GAMES.find(g => g.id === 'reach')), { size: 'large', speed: 'slow', minutes: 1 });
 });

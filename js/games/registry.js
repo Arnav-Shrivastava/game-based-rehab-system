@@ -38,7 +38,8 @@ export const GAMES = [
     id: 'reach', group: 'arm', name: 'Reach & Pop', gameType: 'movement-reach-pop', level: 1, camera: 'pose', needs: ['lsh', 'rsh'],
     desc: 'Reach out and touch targets placed around you.',
     steps: ['Sit or stand facing the camera.', 'Reach out with your hand.', 'Touch each bubble to pop it.'],
-    options: [{ key: 'side', label: 'Hand', choices: [['both', 'Either'], ['left', 'Left only'], ['right', 'Right only']], value: 'both' }, SIZE, SPEED, DURATION, MODE],
+    options: [{ key: 'side', label: 'Hand', choices: [['both', 'Either'], ['left', 'Left only'], ['right', 'Right only']], value: 'both' },
+      { key: 'think', label: 'Thinking task', choices: [['none', 'None'], ['colour', 'Pop only the blue ones']], value: 'none' }, SIZE, SPEED, DURATION, MODE],
     best: { key: 'reachMax', label: 'Furthest reach', unit: ' shoulder widths', better: 'high' }, load: () => import('./reach.js'),
   },
   {
@@ -70,6 +71,12 @@ export const GAMES = [
     steps: ['Stand or sit side-on to the camera, the arm you are testing nearest to it.', 'Bend your elbow when the bar says Bend, straighten it when it says Straighten.', 'Keep with the beat. There is no rush.'],
     options: [{ key: 'side', label: 'Arm', choices: [['left', 'Left'], ['right', 'Right']], value: 'right' }, SPEED, DURATION],
     best: ACC, load: () => import('./angle-games.js').then(m => ({ create: c => m.createPaddle(c) })),
+  },
+  {
+    id: 'pinch', group: 'arm', name: 'Pinch the Butterfly', gameType: 'movement-pinch', level: 9, camera: 'hand', needs: ['hand'],
+    desc: 'Move your fingers onto a butterfly and pinch thumb and finger together.',
+    steps: ['Hold one hand up to the camera.', 'First open your fingers wide, then bring them together, so the game learns your hand.', 'Move onto a butterfly and pinch. Open again for the next one.'],
+    options: [SIZE, SPEED, { ...DURATION, value: 1 }], best: ACC, load: () => import('./hand-games.js').then(m => ({ create: c => m.createPinch(c) })),
   },
   {
     id: 'trace', group: 'arm', name: 'Trace the Path', gameType: 'movement-trace-path', level: 2, camera: 'hand', needs: ['hand'],
@@ -146,6 +153,21 @@ export const GAMES = [
     best: { key: 'romMax', label: 'Best bend', unit: '°', better: 'high' }, load: () => import('./angle-games.js').then(m => ({ create: c => m.createAssessment(c, 'elbow') })),
   },
   {
+    id: 'as-reach', group: 'assess', kind: 'assessment', name: 'Forward reach', gameType: 'assess-forward-reach', level: 25, camera: 'pose', view: 'side', needs: [],
+    caution: 'A therapist must stay beside the person. Stop if unsteady.',
+    desc: 'Stand side-on and reach forward as far as is safe without stepping. Three reaches.',
+    steps: ['Stand side-on to the camera, the reaching arm nearest to it.', 'Hold that arm straight out in front at shoulder height.', 'Reach forward as far as is safe without moving your feet, hold, then come back.'],
+    options: [{ key: 'side', label: 'Arm', choices: [['right', 'Right'], ['left', 'Left']], value: 'right' }],
+    best: { key: 'reachFwdMax', label: 'Furthest forward reach', unit: ' trunk lengths', better: 'high' }, load: () => import('./reach-test.js').then(m => ({ create: c => m.createReachTest(c) })),
+  },
+  {
+    id: 'as-tapping', group: 'assess', kind: 'assessment', name: 'Finger tapping', gameType: 'assess-finger-tapping', level: 26, camera: 'hand', needs: ['hand'],
+    desc: 'Tap thumb and first finger together, big and fast, for 10 seconds.',
+    steps: ['Hold one hand up to the camera.', 'First open your fingers wide, then close them.', 'Then tap as big and as fast as is comfortable for 10 seconds.'],
+    options: [{ key: 'side', label: 'Hand', choices: [['right', 'Right'], ['left', 'Left']], value: 'right' }],
+    best: { key: 'tapRate', label: 'Taps per second', unit: ' per s', better: 'high' }, load: () => import('./hand-games.js').then(m => ({ create: c => m.createTapping(c) })),
+  },
+  {
     id: 'as-sts', group: 'assess', kind: 'assessment', name: 'Five sit-to-stands (timed)', gameType: 'assess-sit-to-stand', level: 24, camera: 'pose', view: 'front', needs: ['lsh', 'rsh', 'lhip', 'rhip'],
     caution: 'A therapist must stay beside the person. Use a firm chair without armrests. Stop if unsteady.',
     desc: 'Stand up and sit down five times as fast as is safe. Timed from leaving the seat to the fifth stand.',
@@ -189,6 +211,18 @@ export const FIELDS = {
   holdSd: ['Hold steadiness (wobble)', v => v + '°'],
   assessHolds: ['Holds captured', v => String(v)],
   stsTime: ['Time for the stands', v => v + ' s'],
+  reachFwdMax: ['Furthest forward reach', v => v + ' trunk lengths'],
+  reachFwdMean: ['Average forward reach', v => v + ' trunk lengths'],
+  tapCount: ['Taps in 10 seconds', v => String(v)],
+  tapRate: ['Taps per second', v => String(v)],
+  tapAmp: ['Size of each tap', v => v + ' palm lengths'],
+  tapRhythmCv: ['Rhythm variation', v => v + '%'],
+  tapAmpChangePct: ['Tap size, last third against first', v => (v > 0 ? '+' : '') + v + '%'],
+  pinches: ['Pinches made', v => String(v)],
+  pinchClosed: ['Finger gap when pinching', v => v + ' palm lengths'],
+  pinchOpen: ['Widest opening', v => v + ' palm lengths'],
+  thinkTask: ['Thinking task', v => v === 'colour' ? 'pop only blue' : v],
+  thinkErrors: ['Wrong colour touched', v => String(v)],
   stsRepMean: ['Average time per stand', v => v + ' s'],
   stsSlowingPct: ['Last stand compared with first', v => (v > 0 ? '+' : '') + v + '%'],
   cycleTime: ['Time per bend and straighten', v => v + ' s'],
@@ -219,3 +253,15 @@ export const FIELDS = {
   pain: ['Pain (0-10)', v => String(v)],
   fatigue: ['Tiredness (0-10)', v => String(v)],
 };
+
+/**
+ * Child-friendly preset (a setting on the patient): bigger targets, slower and shorter.
+ * Returns only values the game really offers. Assessments are never changed. Not tested with children.
+ */
+export const CHILD = { size: 'large', speed: 'slow', minutes: 1, reps: 4, count: 6, rounds: 2, dwell: 2 };
+export function childPreset(game) {
+  const out = {};
+  if (game.kind === 'assessment') return out;
+  for (const o of game.options) if (o.key in CHILD && o.choices.some(([v]) => v === CHILD[o.key])) out[o.key] = CHILD[o.key];
+  return out;
+}

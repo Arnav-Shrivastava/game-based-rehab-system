@@ -155,3 +155,14 @@ test('viewer curve can show the elbow bend instead of the shoulder angle', () =>
   assert.ok(Math.max(...shoulder.angle.filter(x => x != null)) < 3, 'the shoulder does not move');
   near(Math.max(...elbow.angle.filter(x => x != null)), 90, 3);
 });
+
+test('side-on recordings are judged by trunk length, not by the overlapping shoulders', () => {
+  const sideOn = Array.from({ length: 60 }, (_, i) => ({ t: i * 33, pose: {
+    lsh: { x: 300, y: 200, v: 1 }, rsh: { x: 301, y: 203, v: 0.2 }, lhip: { x: 300, y: 400, v: 1 }, rhip: { x: 300, y: 400, v: 0.2 } } }));
+  const q = k.sessionQuality(sideOn, { view: 'side', brightnessMin: 90, width: 640, height: 480 });
+  assert.deepEqual(q.issues, []);
+  assert.equal(q.visiblePct, 100);
+  assert.equal(q.tiltDeg, null);
+  assert.equal(q.distancePct, 42);
+  assert.ok(k.sessionQuality(sideOn, { view: 'side', height: 4000, width: 640 }).issues.includes('too far from the camera'));
+});

@@ -376,7 +376,7 @@ export class Runner {
     if (this.rec && this.rec.length >= 8) {
       try {
         trace = this.rec.finish({ game: this.game.id, gameType: this.game.gameType, side: this.options.side ?? null, trackerFps: this.tracker?.fps ? Math.round(this.tracker.fps) : null });
-        const a = analyse(trace, this.game.id, { needs: this.game.needs, brightnessMin: this.brightMin });
+        const a = analyse(trace, this.game.id, { needs: this.game.needs, brightnessMin: this.brightMin, view: this.game.view });
         moved = { ...a.summary, reps: a.reps.map(compact), quality: a.quality };
         if (!a.reps.length) delete moved.reps;
       } catch (e) {
