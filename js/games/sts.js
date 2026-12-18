@@ -1,5 +1,5 @@
 /**
- * Sit-to-stand: the five-times sit-to-stand test, and Rise & Grow (the same movement as a game, a plant grows with each stand).
+ * Sit-to-stand: the five-times sit-to-stand test, and the same movement as an exercise with a large count.
  * Stands are counted from how high the shoulders rise above their seated height, in trunk lengths (see StandCounter in js/core/holds.js).
  * The thresholds are design choices and not validated. A therapist must stay beside the person.
  */
@@ -25,7 +25,7 @@ export function createSts(ctx, { game = false } = {}) {
     begin() {
       sc = new StandCounter(ctx.cal.base, ctx.cal.trunk);
       ctx.count(`0 of ${reps}`);
-      ctx.say(game ? `Stand up and sit down ${reps} times to grow the plant. Take your time.` : `Stand up and sit down ${reps} times, as fast as is safe. Start when you are ready.`);
+      ctx.say(game ? `Stand up and sit down ${reps} times. Take your time.` : `Stand up and sit down ${reps} times, as fast as is safe. Start when you are ready.`);
     },
     frame(dt, now, fresh) {
       const p = ctx.sample?.pose;
@@ -35,7 +35,7 @@ export function createSts(ctx, { game = false } = {}) {
         if (e === 'stand') {
           ctx.mark('stand', { n: sc.count });
           ctx.sounds.correct(); ctx.count(`${sc.count} of ${reps}`);
-          if (game) ctx.burst(ctx.size.w / 2, ctx.size.h - 330);
+          if (game) ctx.burst(ctx.size.w / 2, ctx.size.h / 2);
           if (!ctx.practice) { ctx.progress(sc.count / reps); if (sc.count >= reps) ctx.finish(); }
         }
       }
@@ -69,23 +69,10 @@ function draw(ctx, sc, startedAt, now, reps, game) {
   g.fillStyle = '#fff'; g.font = 'bold 40px sans-serif';
   g.fillText(startedAt == null ? 'Ready' : ((now - startedAt) / 1000).toFixed(1) + ' s', w / 2, h - (game ? 26 : 40));
   if (!game) return;
-  // a plant that grows with every stand
-  const cx = w / 2, base = h - 130, grow = Math.min(1, sc.count / reps), tall = 40 + 220 * grow;
-  // drawn with the same ink outline as the rest of the garden
-  const ink = '#1f1d1a', top2 = base + 10 - tall;
-  const stroke = (color, width, from, to) => { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.moveTo(...from); g.lineTo(...to); g.stroke(); };
-  const fillInk = color => { g.fillStyle = color; g.fill(); g.strokeStyle = ink; g.lineWidth = 3; g.stroke(); };
-  g.lineCap = 'round';
-  stroke(ink, 14, [cx, base + 8], [cx, top2]); stroke('#4fae5f', 8, [cx, base + 8], [cx, top2]);
-  for (let i = 0; i < sc.count; i++) {
-    const y = base - (i + 1) * (tall / (reps + 1)), side = i % 2 ? 1 : -1;
-    g.beginPath(); g.ellipse(cx + side * 27, y, 25, 12, side * -0.5, 0, 7); fillInk('#8fcf7a');
-  }
-  if (sc.count >= reps) {
-    for (let i = 0; i < 8; i++) { const t = i * Math.PI / 4; g.beginPath(); g.ellipse(cx + Math.cos(t) * 22, top2 - 16 + Math.sin(t) * 22, 15, 9, t, 0, 7); fillInk('#f6c945'); }
-    g.beginPath(); g.arc(cx, top2 - 16, 14, 0, 7); fillInk('#8a5a2b');
-  }
-  // the pot
-  g.beginPath(); g.moveTo(cx - 52, base + 4); g.lineTo(cx + 52, base + 4); g.lineTo(cx + 40, base + 46); g.lineTo(cx - 40, base + 46); g.closePath(); fillInk('#d9774b');
-  g.beginPath(); g.roundRect(cx - 60, base - 6, 120, 16, 6); fillInk('#e6895e');
+  // the count of stands, large enough to read from the chair
+  const cx = w / 2, cy = h / 2;
+  g.lineWidth = 16; g.lineCap = 'round';
+  g.beginPath(); g.arc(cx, cy, 110, 0, 7); g.fillStyle = 'rgba(25,25,24,.6)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.3)'; g.stroke();
+  if (sc.count) { g.beginPath(); g.arc(cx, cy, 110, -Math.PI / 2, -Math.PI / 2 + Math.min(1, sc.count / reps) * 2 * Math.PI); g.strokeStyle = '#3fbf7f'; g.stroke(); }
+  g.fillStyle = '#fff'; g.font = 'bold 72px sans-serif'; g.fillText(`${Math.min(sc.count, reps)} / ${reps}`, cx, cy + 24);
 }

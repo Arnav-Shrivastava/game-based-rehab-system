@@ -30,19 +30,25 @@ export function reachableSpot(ctx, side, maxReach, r) {
   return inside({ x: sh.x + out * Math.cos(a) * d, y: sh.y + Math.sin(a) * d });
 }
 
-/** A round fruit with a stalk and leaf, in the target's colour. The circle is exactly radius r, which is what counts as a touch. */
 export function drawBubble(g, x, y, r, color, life = 1) {
-  g.lineCap = g.lineJoin = 'round';
-  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = color; g.fill();
-  g.lineWidth = 4; g.strokeStyle = '#1f1d1a'; g.stroke();
-  g.beginPath(); g.arc(x, y, r * 0.72, Math.PI * 1.08, Math.PI * 1.42); g.lineWidth = Math.max(3, r * 0.14); g.strokeStyle = 'rgba(255,255,255,.75)'; g.stroke();
-  g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x - r * 0.04, y - r * 1.2, x + r * 0.08, y - r * 1.32); g.lineWidth = 4; g.strokeStyle = '#1f1d1a'; g.stroke();
-  g.beginPath(); g.ellipse(x + r * 0.34, y - r * 1.16, r * 0.27, r * 0.14, -0.5, 0, 7); g.fillStyle = '#8fcf7a'; g.fill(); g.lineWidth = 3; g.stroke();
+  g.beginPath();
+  g.arc(x, y, r, 0, 7);
+  g.fillStyle = color;
+  g.globalAlpha = 0.9;
+  g.fill();
+  g.globalAlpha = 1;
+  g.lineWidth = 4;
+  g.strokeStyle = '#fff';
+  g.stroke();
+  g.beginPath();
+  g.arc(x - r * 0.3, y - r * 0.35, r * 0.22, 0, 7);
+  g.fillStyle = 'rgba(255,255,255,.6)';
+  g.fill();
   if (life < 1) {
     g.beginPath();
-    g.arc(x, y, r + 9, -Math.PI / 2, -Math.PI / 2 + Math.max(0, life) * 2 * Math.PI);
+    g.arc(x, y, r + 8, -Math.PI / 2, -Math.PI / 2 + Math.max(0, life) * 2 * Math.PI);
     g.lineWidth = 6;
-    g.strokeStyle = 'rgba(255,255,255,.95)';
+    g.strokeStyle = 'rgba(255,255,255,.9)';
     g.stroke();
   }
 }

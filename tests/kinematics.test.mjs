@@ -41,7 +41,7 @@ test('a stop-start raise is less smooth than a continuous one', () => {
 
 test('the tail of the last movement and a rest before the raise are not part of the raise', () => {
   const clean = k.repMetrics(clip(1.2, u => 90 * mj(u)), { side: 'right' });
-  // 0.5 s finishing a lowering, 0.8 s still, then the raise (what Arm Raise records from the cue).
+  // 0.5 s finishing a lowering, 0.8 s still, then the raise (what the arm raise records from the cue).
   const angle = t => t < 0.5 ? 35 * (1 - mj(t / 0.5)) : t < 1.3 ? 0 : 90 * mj((t - 1.3) / 1.2);
   const withTail = k.repMetrics(Array.from({ length: Math.round(2.5 * FS) + 1 }, (_, i) => ({ t: 1000 + i * 1000 / FS, pose: body(angle(i / FS)) })), { side: 'right' });
   assert.equal(withTail.velPeaks, 1);

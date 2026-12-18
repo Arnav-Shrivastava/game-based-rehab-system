@@ -173,8 +173,8 @@ function dualPanel(all) {
   const c = dualCompare(all);
   if (!c) return null;
   return h('section', { class: 'panel-flat' }, h('h2', {}, 'Reaching with and without a thinking task'),
-    !c.single ? h('p', { class: 'muted' }, 'Play Reach & Pop once with the thinking task set to "None", same hand and mode, to compare.')
-      : [h('p', { class: 'muted' }, `Reach & Pop on ${UI.formatDate(c.single.date)} without the task, and on ${UI.formatDate(c.dual.date)} with "pop only the blue ones". One session each, so differences can also come from tiredness or practice. No normal values are built in.`),
+    !c.single ? h('p', { class: 'muted' }, 'Play Touch the circles once with the thinking task set to "None", same hand and mode, to compare.')
+      : [h('p', { class: 'muted' }, `Touch the circles on ${UI.formatDate(c.single.date)} without the task, and on ${UI.formatDate(c.dual.date)} with "touch only the blue ones". One session each, so differences can also come from tiredness or practice. No normal values are built in.`),
         h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
           h('thead', {}, h('tr', {}, ['Measure', 'Without', 'With task', 'Change'].map(t => h('th', { scope: 'col' }, t)))),
           h('tbody', {}, c.rows.map(r => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', {}, r.single + r.unit), h('td', {}, r.dual + r.unit),
@@ -222,7 +222,7 @@ function render() {
   const body = [];
 
   if (!state.patient) body.push(h('div', { class: 'empty' }, h('p', {}, patients.length ? 'Choose a patient to see their movement measures.' : 'Add a patient first.')));
-  else if (!cur) body.push(h('div', { class: 'empty' }, h('p', {}, 'No movement data yet. Play Arm Raise, Reach & Pop or Two-Hand Catch with the camera, with "Record movement" turned on in Settings.')));
+  else if (!cur) body.push(h('div', { class: 'empty' }, h('p', {}, 'No movement data yet. Play Raise arm to the side, Touch the circles or Touch with both hands with the camera, with "Record movement" turned on in Settings.')));
   else {
     const q = cur.quality, reps = Array.isArray(cur.reps) ? cur.reps : [];
     if (q && !q.ok) body.push(h('p', { class: 'caution' }, 'Tracking was not ideal in this session: ' + q.issues.join('; ') + '. Treat its numbers with care.'));

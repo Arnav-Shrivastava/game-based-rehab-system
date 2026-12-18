@@ -6,7 +6,7 @@ const S = o => ({ schemaVersion: 2, gameType: 'movement-reach-pop', completed: t
 
 test('with and without the thinking task are kept apart and labelled', () => {
   assert.notEqual(sessionKey(S({})), sessionKey(S({ thinkTask: 'colour' })));
-  assert.ok(sessionLabel(S({ thinkTask: 'colour' }), 'Reach & Pop').includes('with thinking task'));
+  assert.ok(sessionLabel(S({ thinkTask: 'colour' }), 'Touch the circles').includes('with thinking task'));
 });
 
 test('compares the latest session of each kind for the same hand and mode', () => {

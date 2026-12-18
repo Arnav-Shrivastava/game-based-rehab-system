@@ -4,9 +4,9 @@ import { gameByType } from '../games/registry.js';
 export const DIFFICULTIES = ['easy', 'medium', 'hard'];
 const LEGACY = {
   'cognitive-level': 'Colour levels', therapy: 'Colour levels',
-  'movement-reach-pop': 'Reach & Pop', 'movement-trace-path': 'Trace the Path',
+  'movement-reach-pop': 'Touch the circles', 'movement-trace-path': 'Follow the line',
   'movement-bilateral-catch': 'Bilateral Bubble Catch', 'balance-weight-shift': 'Weight-Shift Catcher',
-  'cognitive-level-8': 'Pattern Repeat', 'cognitive-task-sequence': 'Daily Tasks',
+  'cognitive-level-8': 'Repeat the pattern', 'cognitive-task-sequence': 'Everyday steps',
 };
 const isOld = s => !(s.schemaVersion >= 2);
 
@@ -95,7 +95,7 @@ export const DUAL_MEASURES = [
   ['sparcMean', 'Smoothness (nearer 0 is smoother)', ''], ['pathRatioMean', 'Path straightness (1 is straight)', ''], ['trunkDispMax', 'Body movement during reach', '\u00B0'], ['accuracy', 'Accuracy', '%'],
 ];
 /**
- * The latest finished Reach & Pop without the thinking task against the latest one with it, for the same hand and mode.
+ * The latest finished touch-the-circles session without the thinking task against the latest one with it, for the same hand and mode.
  * changePct is how much the value changed with the task (positive = larger). Purely descriptive: no judgement, no norms.
  */
 export function dualCompare(sessions) {

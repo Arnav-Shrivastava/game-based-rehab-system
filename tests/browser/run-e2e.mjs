@@ -73,7 +73,7 @@ const NEW = {
   pinch: { game: 'pinch', fake: 'raise', opts: { size: 'large', speed: 'slow', minutes: 1, level: 'easy' }, hand: true },
   dual: { game: 'reach', fake: 'reach', opts: { side: 'right', minutes: 1, size: 'large', speed: 'normal', level: 'easy', think: 'colour' } },
 };
-/** A hand in the page: opens and closes as asked in calibration, then taps, or finds the butterfly by its wing colour and pinches it. */
+/** A hand in the page: opens and closes as asked in calibration, then taps, or finds the pinch circle by its colour and pinches it. */
 const HANDS = `(() => {
   const t0 = performance.now();
   window.__handScreen = { x: 300, y: 300 };
@@ -195,7 +195,7 @@ async function tourScenario() {
   await run(`localStorage.clear(); localStorage.setItem('cognicare_settings', JSON.stringify({ enableSound: false, enableVoice: false, researchMode: true, darkMode: ${!!process.env.E2E_DARK} }));
     localStorage.setItem('cognicare_patients', JSON.stringify([{ id: 'p1', code: 'P01', name: 'Demo Patient', affectedSide: 'right', createdAt: new Date().toISOString() }])); localStorage.setItem('cognicare_active_patient', JSON.stringify('p1')); true`);
   await run(`localStorage.setItem('cognicare_sessions', JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ id: 's' + i, patientId: 'p1', schemaVersion: 2, completed: true, completionTime: 60, accuracy: 80, gameType: ['movement-arm-raise', 'cognitive-find', 'balance-weight-shift', 'cognitive-task-sequence'][i % 4], date: new Date(Date.now() - i * 43200000).toISOString() })))); true`);
-  for (const [file, name] of [['index.html', 'landing'], ['home.html', 'home'], ['garden.html', 'garden'], ['patient.html', 'patients'], ['reports.html', 'progress'], ['settings.html', 'settings'], ['clinic.html', 'clinic'], ['validate.html', 'validate'], ['play.html?game=as-sts', 'play-sts'], ['play.html?game=find', 'play-find']]) {
+  for (const [file, name] of [['index.html', 'landing'], ['home.html', 'home'], ['patient.html', 'patients'], ['reports.html', 'progress'], ['settings.html', 'settings'], ['clinic.html', 'clinic'], ['validate.html', 'validate'], ['play.html?game=as-sts', 'play-sts'], ['play.html?game=find', 'play-find']]) {
     await go(`${base}/${file}`); await sleep(1200); await shot(`tour-${name}.png`);
     const wide = await run(`[...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && !e.closest('.table-wrap, .side-scroll, .l-window, .garden-scene, .page-cover')).map(e => e.tagName + '.' + e.className).slice(0, 4).join(', ')`);
     check(!wide, `${name}: nothing runs off the side` + (wide ? ': ' + wide : ''));
@@ -353,8 +353,6 @@ for (const scenario of scenarios) {
     const trace = nw?.hand ? null : await run(`new Promise(res => { const r = indexedDB.open('cognicare_traces', 1); r.onsuccess = () => { const q = r.result.transaction('traces').objectStore('traces').get(${JSON.stringify(session.id)}); q.onsuccess = () => res(q.result ? { n: q.result.n, markers: q.result.markers.length, bytes: q.result.XY.byteLength, patient: q.result.patientId } : null); }; r.onerror = () => res(null); })`);
     if (!nw?.hand) check(!!trace && trace.n > 100, `movement recording saved in IndexedDB (${trace ? trace.n + ' frames, ' + trace.markers + ' markers' : 'missing'})`);
     if (!nw?.hand) check(JSON.parse(await run(`localStorage.getItem('cognicare_sessions')`))[0].hasTrace === true, 'session is flagged as having a recording');
-    const garden = await run(`(document.querySelector('.panel-result .garden-scene')?.querySelectorAll('.g-plant').length) || 0`);
-    check(garden === 1, `the result screen shows the new plant (${garden})`);
   }
   if (session && scenario === 'dual') { // a plain session to compare with
     await run(`(() => { const s = JSON.parse(localStorage.getItem('cognicare_sessions')); s.unshift({ ...s[0], id: 'plain', thinkTask: undefined, thinkErrors: undefined, reactionTime: 900, date: new Date(Date.now() - 86400000).toISOString() }); localStorage.setItem('cognicare_sessions', JSON.stringify(s)); return true; })()`);

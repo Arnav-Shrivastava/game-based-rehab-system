@@ -18,8 +18,8 @@ const S = o => ({ id: Math.random().toString(36), schemaVersion: 2, gameType: 'm
 test('clinical and play sessions are kept apart and labelled', () => {
   assert.notEqual(sessionKey(S({ mode: 'clinical' })), sessionKey(S({})));
   assert.equal(sessionKey(S({ mode: 'clinical', side: 'right' })), 'movement-reach-pop:right:clinical');
-  assert.match(sessionLabel(S({ mode: 'clinical', side: 'right' })), /Reach & Pop \(right, clinical\)/);
-  assert.equal(sessionLabel(S({})), 'Reach & Pop');
+  assert.match(sessionLabel(S({ mode: 'clinical', side: 'right' })), /Touch the circles \(right, clinical\)/);
+  assert.equal(sessionLabel(S({})), 'Touch the circles');
 });
 
 test('fixed-difficulty sessions never steer the automatic difficulty', () => {

@@ -18,7 +18,7 @@ export function create(ctx) {
     left = want;
     total = want;
     last = ctx.clock.now;
-    ctx.say(`Touch every ${target} flower.`);
+    ctx.say(`Touch every ${target} circle.`);
     ctx.count(`${left} left`);
     scatter(ctx, shuffle(set).map(c => ball(c, ctx, e => picked(e.currentTarget, c, target))));
   }

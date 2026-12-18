@@ -19,7 +19,7 @@ export function create(ctx) {
   return {
     visible: s => seen(s.pose, 'lsh', 'rsh') && !!handPoint(s.pose, 'left') && !!handPoint(s.pose, 'right'),
     begin() {
-      ctx.say('Touch both bubbles together, one with each hand.');
+      ctx.say('Touch both circles together, one with each hand.');
       ctx.count('0 pairs');
     },
     frame(dt, now) {
@@ -34,7 +34,7 @@ export function create(ctx) {
         if (!hp) continue;
         const q = v.map(hp);
         drawHand(g, q, COLORS[side]);
-        // Each bubble only accepts the hand on its own side, so one hand cannot do both.
+        // Each circle only accepts the hand on its own side, so one hand cannot do both.
         if (pair && pair[side].at == null && dist(q, pair[side]) < r + 14) {
           pair[side].at = now;
           ctx.sounds.pop();

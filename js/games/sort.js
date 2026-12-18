@@ -25,7 +25,7 @@ export function create(ctx) {
     });
     scatter(ctx, els, BASKET_SPACE);
     ctx.layer.append(h('div', { class: 'baskets' }, baskets));
-    ctx.say('Put each flower in the basket of the same colour.');
+    ctx.say('Put each circle in the box of the same colour.');
     ctx.count(`${left} left`);
   }
   function choose(el) {
@@ -72,7 +72,7 @@ export function create(ctx) {
       log.push({ time: Math.round(ctx.clock.now / 1000), color: colour, expected: basket, reason: 'wrong-basket' });
       ctx.sounds.wrong();
       shake(el);
-      ctx.say(`This flower is ${colour}. Find the ${colour} basket.`, false);
+      ctx.say(`This circle is ${colour}. Find the ${colour} box.`, false);
       return;
     }
     correct++;

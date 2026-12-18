@@ -26,7 +26,7 @@ export function create(ctx) {
     visible: s => seen(s.pose, 'lsh', 'rsh')
       && (only ? !!handPoint(s.pose, only) : !!(handPoint(s.pose, 'left') || handPoint(s.pose, 'right'))),
     begin() {
-      const which = think ? 'the blue square fruit only. Leave the others' : 'the bubbles';
+      const which = think ? 'the blue circles only. Leave the others' : 'the circles';
       ctx.say(only ? `Use your ${only} hand. Touch ${which}.` : `Reach out and touch ${which}.`);
       ctx.count('0 popped');
     },
@@ -49,7 +49,7 @@ export function create(ctx) {
       }
       const life = L.life * pace * 1000;
       targets = targets.filter(t => {
-        // a flower to leave alone goes sooner, so waiting for it to go does not slow the game
+        // a circle to leave alone goes sooner, so waiting for it to go does not slow the game
         if (now - t.born < (think && t.color !== GO ? Math.min(life, 2500 * pace) : life)) return true;
         if (think && t.color !== GO) return false; // correctly left alone
         wrong++;

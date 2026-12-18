@@ -8,12 +8,9 @@ import { h, fill, $ } from '../dom.js';
 import { GameClock, coverView } from '../core/metrics.js';
 import { HandCursor } from './cursor.js';
 import { Fx } from './fx.js';
-import { worldOf, pip, PLANTS } from '../art.js';
-import { garden, takesPart } from '../core/garden.js';
-import { gardenScene } from '../garden-view.js';
 import { personalBest, headline } from '../core/progress.js';
 import { Tracker, seen } from './tracker.js';
-import { FIELDS, gameByType } from './registry.js';
+import { FIELDS } from './registry.js';
 import { Recorder } from '../core/recorder.js';
 import { analyse, compact } from '../core/analyse.js';
 import { Traces } from '../traces.js';
@@ -64,9 +61,8 @@ export class Runner {
     document.addEventListener('visibilitychange', this.onHide);
     addEventListener('resize', this.onResize);
     this.resize();
-    const world = worldOf(this.game);
-    this.fx = world ? new Fx($('stage'), world, { camera: this.usesCamera, still: UI.stillness() }) : null;
-    // flowers that are picked, and buttons pressed by touch or by the hand cursor, say where the petals should go
+    this.fx = this.game.kind === 'assessment' ? null : new Fx({ still: UI.stillness() });
+    // circles touched and buttons pressed say where the ring should appear
     this.onBloom = e => {
       const s = $('stage').getBoundingClientRect(), b = e.target.getBoundingClientRect();
       this.fx?.burst(b.left + b.width / 2 - s.left, b.top + b.height / 2 - s.top);
@@ -231,8 +227,8 @@ export class Runner {
       cal: this.cal, layer: $('layer'), clock: this.clock, rand: this.rand,
       sounds: {
         ...UI.Sounds,
-        correct: () => { UI.Sounds.correct(); this.fx?.cheer(); },
-        wrong: () => { UI.Sounds.wrong(); this.fx?.soft(); },
+        correct: () => { UI.Sounds.correct(); },
+        wrong: () => { UI.Sounds.wrong(); },
       },
       /** Petals at a point on the canvas. Does nothing in assessments. */
       burst: (x, y) => this.fx?.burst(x, y),
@@ -258,7 +254,7 @@ export class Runner {
     this.phase = 'countdown';
     this.say('', false);
     const num = h('div', { class: 'count-num' }, '3');
-    this.overlay(h('div', { class: 'count' }, this.fx && pip('hi'), h('h2', {}, title), num));
+    this.overlay(h('div', { class: 'count' }, h('h2', {}, title), num));
     return this.wait(done => {
       let n = 3;
       const timer = setInterval(() => {
@@ -454,20 +450,15 @@ export class Runner {
       ['Difficulty', s.difficulty],
       ...Object.entries(FIELDS).filter(([k]) => s[k] != null).map(([k, [label, fmt]]) => [label, fmt(s[k])]),
     ];
-    // what this session added to the garden
-    const mine = Storage.getSessionsForPatient(this.patient.id);
-    const grown = takesPart(s) ? garden(mine, t => gameByType(t)?.group) : null;
-    const planted = grown?.plants[grown.plants.length - 1];
     const notes = h('textarea', { class: 'input', rows: 3, placeholder: 'Therapist notes', 'aria-label': 'Therapist notes' });
     const leave = to => {
       if (notes.value.trim()) Storage.updateSession(s.id, { notes: notes.value.trim() });
       this.exit(to);
     };
     this.overlay(h('div', { class: 'panel panel-result' },
-      h('div', { class: 'pip-say' }, pip(reason === 'done' ? 'cheer' : 'rest'), h('h2', {}, reason === 'done' ? 'Well done!' : 'Session ended')),
+      h('h2', {}, reason === 'done' ? 'Well done!' : 'Session ended'),
       value != null && h('div', { class: 'big-result' }, h('strong', {}, `${value}${b.unit}`), h('span', {}, b.label)),
       h('p', { class: pb?.isBest ? 'good-line' : '' }, line),
-      planted && PLANTS[planted.type] && [h('p', {}, `Something new is growing in your garden: a ${planted.type}.`), gardenScene(grown, { small: true, fresh: true })],
       s.quality && !s.quality.ok && h('p', { class: 'caution' }, 'Tracking was not ideal: ' + s.quality.issues.join('; ') + '. Movement numbers for this session may be less reliable.'),
       h('details', {}, h('summary', {}, 'Details for the therapist'),
         h('table', { class: 'table' }, h('tbody', {}, rows.map(([k, v]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', {}, v))))),
@@ -497,7 +488,6 @@ export class Runner {
     this.tracker?.stop();
     this.abortAll();
     window.speechSynthesis?.cancel();
-    this.fx?.remove();
     $('layer').removeEventListener('bloom', this.onBloom);
     document.removeEventListener('visibilitychange', this.onHide);
     removeEventListener('resize', this.onResize);

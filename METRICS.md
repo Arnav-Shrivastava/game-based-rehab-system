@@ -42,23 +42,23 @@ Frame rate, share of time the needed joints were visible, lowest lighting level,
 - The reach map and trends are descriptive. No normal ranges are built in.
 
 ## Clinical mode
-Reach & Pop, Arm Raise, Two-Hand Catch and Lean & Catch have a **Clinical mode**: the same targets in the same order every session (a random generator seeded by game and arm, `js/core/random.js`), fixed difficulty (medium), fixed length (2 minutes or 6 raises) and no automatic difficulty. Clinical sessions are saved with `mode: 'clinical'` and are compared only with other clinical sessions of the same game and arm. The fixed settings are design choices, not clinical norms.
+Touch the circles, Raise arm to the side, Touch with both hands and Lean left and right have a **Clinical mode**: the same targets in the same order every session (a random generator seeded by game and arm, `js/core/random.js`), fixed difficulty (medium), fixed length (2 minutes or 6 raises) and no automatic difficulty. Clinical sessions are saved with `mode: 'clinical'` and are compared only with other clinical sessions of the same game and arm. The fixed settings are design choices, not clinical norms.
 
 ## Assessments (fixed tests) and angle games
 Code: `js/games/angle-games.js`, `js/games/sts.js`, `js/core/holds.js`. All use the angle definitions of the validation study. **None has been validated on a person yet, and the side-on views are checked on a simulated person only.**
 - **Shoulder raise sideways (front view), shoulder raise forward (side-on view), elbow bend (front view).** Three holds per arm. A *hold* is recorded when the angle has stayed within 5 degrees for 1 s after rising at least 30 degrees (shoulder) or 25 (elbow) from rest (*design choices*). Saved: best angle (`romMax`), average of the holds (`romMean`), per arm, left/right balance, hold steadiness (`holdSd`, the average standard deviation of the angle during the hold). No accuracy score. If no hold is reached within 25 s of an attempt, that attempt is counted as timed out and the test moves on.
 - **Sit-to-stand, five repetitions.** The shoulder height above the seated position, in trunk lengths: a stand is counted when it passes 0.5 and a sit when it falls below 0.2 (*design choices*). Time runs from leaving the seat to the fifth stand. Saved: total time (`stsTime`), average per stand, and slowing (percent change from the first stand to the last, `stsSlowingPct`, needs 3 or more). A therapist must stand beside the patient; the chair, armrests and any support are not recorded by the app. Not a replacement for a timed stopwatch test.
-- **Shelf Picker** (forward shoulder, side-on), **Paddle** (elbow bend and straighten to a beat of 2.2 s times the speed factor; counts as in time when the angle is inside the target zone for 300 ms), **Rise & Grow** (sit-to-stand with a plant). Game versions of the above; they save the same angle and timing measures plus a score.
+- **Raise arm to the front** (forward shoulder, side-on), **Bend and straighten elbow** (elbow bend and straighten to a beat of 2.2 s times the speed factor; counts as in time when the angle is inside the target zone for 300 ms), **Stand up and sit down** (sit-to-stand with a large count). Game versions of the above; they save the same angle and timing measures plus a score.
 - **Side-on view.** The shoulders overlap, so the distance check uses the shoulder-to-hip length (12-60% of the picture height) instead of the shoulder width.
 
-## Balance (Lean & Catch) added measures
+## Balance (Lean left and right) added measures
 Lean speed away from upright per direction (90th percentile of the change over 250 ms windows, degrees per second), and **recovery time**: the average time from the furthest point of a lean that reached at least half the person's comfortable range back to within 20% of it. Descriptive; no norms.
 
-## Trace the Path: resting time
+## Follow the line: resting time
 Measuring starts when the pointer has moved more than half the tolerance from where it landed, so time resting on the start is not counted in the average distance from the path. Resting time is saved (`restSec`) with pointer speed (`speedPct`, percent of the drawing area's height per second). If the person never moves, accuracy is "No data".
 
 ## Hand over the camera for the thinking games
-Find the Colour, Alternate Colours, Basket Sorting, Pattern Repeat and Daily Tasks have a **Control** option: touch (default) or the hand over the camera. The fingertip drives a ring on the screen and holding it on a button for 0.8, 1.2 (default) or 2 s presses it (`js/games/cursor.js`, `DwellSelector` in `js/core/holds.js`; the hold time is saved). After a press the hand must leave the target before it can press the same one again. Sessions are saved with `handInput: true` and are compared only with other camera sessions. Only the hand tip is recorded (no body recording, no reach measures). Run in a browser on a simulated hand for Find the Colour only; the other four use the same button press and are untested with a hand.
+Find the colour, Change colours, Sort by colour, Repeat the pattern and Everyday steps have a **Control** option: touch (default) or the hand over the camera. The fingertip drives a ring on the screen and holding it on a button for 0.8, 1.2 (default) or 2 s presses it (`js/games/cursor.js`, `DwellSelector` in `js/core/holds.js`; the hold time is saved). After a press the hand must leave the target before it can press the same one again. Sessions are saved with `handInput: true` and are compared only with other camera sessions. Only the hand tip is recorded (no body recording, no reach measures). Run in a browser on a simulated hand for Find the colour only; the other four use the same button press and are untested with a hand.
 
 ## Plan, targets and clinician scores (therapist view)
 Code: `js/core/prescription.js`. A therapist picks games for a patient with the arm, mode (play or clinical) and an optional **target** in the game's headline measure. A target counts as reached when the latest finished session of that game (same arm, same mode) is at or past it, in the direction that is better for that measure. Without a target nothing is judged: the app has no built-in normal ranges. "Start the plan" opens the games in order with the prescribed arm and mode. Scores from the therapist's own scales (Fugl-Meyer, Berg, etc.) are stored with a date and shown in a table and trend; the app never interprets them. Both are saved on the patient and are in the backup file.
@@ -82,15 +82,11 @@ Camera side-on, one arm held straight forward at shoulder height. Start position
 ## Finger tapping and pinching
 Hand tracker, one hand. Gap = distance between thumb tip and index tip divided by palm length (wrist to middle-finger knuckle). The person's own open and closed gaps are measured first. A closing counts when the gap falls below closed + 30% of the range, and only after it has first opened beyond closed + 55% (*design choices*, so jitter cannot count twice).
 - Tapping (10 s from the first tap): number of taps; taps per second between first and last tap; mean widest opening between taps (palm lengths); variation of the time between taps (standard deviation as % of the mean); size of openings in the last third against the first third. Fewer than 3 taps gives no values.
-- Pinch the Butterfly: butterflies caught, time to catch, pinches made, mean gap when pinching.
+- Finger pinch: pinches on target, time to target, pinches made, mean gap when pinching.
 - Limits: 2D, so a hand turned away from the camera reads a smaller gap. Frame rate limits how fast a tap can be counted. Not validated; it is not a score on any clinical scale. Which hand is shown to the camera is chosen on screen and not checked by the app.
 
-## Thinking task in Reach & Pop
-"Pop only the blue ones": about 55% of targets are blue (marked with a square), the rest are to be left alone and leave after 2.5 s. Touching one counts as wrong. Sessions with the task are compared only with each other. The therapist view shows the latest session with the task beside the latest one without it for the same hand and mode, with the percentage change. One session each: tiredness, practice and random target positions also move these numbers. No normal dual-task cost is built in.
+## Thinking task in Touch the circles
+"Touch only the blue ones": about 55% of targets are blue (marked with a square), the rest are to be left alone and leave after 2.5 s. Touching one counts as wrong. Sessions with the task are compared only with each other. The therapist view shows the latest session with the task beside the latest one without it for the same hand and mode, with the percentage change. One session each: tiredness, practice and random target positions also move these numbers. No normal dual-task cost is built in.
 
 ## Side-on recordings
 With the camera side-on the shoulders overlap. Body scale is the trunk length (both sides if both are seen, otherwise the visible one). The data-quality check uses trunk length against picture height for distance (12% to 60%) and does not judge camera tilt. Before this change, side-on tests were wrongly marked "too far from the camera".
-
-## The garden
-Not a measure. A session adds a plant if it was completed or lasted at least 20 s, whatever the score (*design choice*, so that nobody is pushed to carry on through pain).
-

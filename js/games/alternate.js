@@ -17,7 +17,7 @@ export function create(ctx) {
     lastColour = null;
     remaining = shuffle(colours.flatMap(c => Array(each).fill(c)));
     last = ctx.clock.now;
-    ctx.say('Touch any flower to begin. Then always change colour.');
+    ctx.say('Touch any circle to begin. Then always change colour.');
     ctx.count(`${remaining.length} left`);
     scatter(ctx, remaining.map(c => ball(c, ctx, e => picked(e.currentTarget, c))));
   }

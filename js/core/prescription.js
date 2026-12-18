@@ -1,7 +1,7 @@
 /**
  * A therapist's plan for one patient, and the therapist's own clinical scores. Pure functions, no page and no storage.
  * A prescription item is { id, game (registry id), side ('left'|'right'|null), mode ('play'|'clinical'), target (number|null), note }.
- * The target is in the unit of the game's headline measure (for example degrees for Arm Raise). Nothing here invents a normal
+ * The target is in the unit of the game's headline measure (for example degrees for an arm raise). Nothing here invents a normal
  * range or a cut-off: a target is whatever the therapist sets, and without one no judgement is made.
  */
 import { GAMES, gameById } from '../games/registry.js';

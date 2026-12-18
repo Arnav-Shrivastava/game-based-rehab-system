@@ -1,6 +1,6 @@
 /**
  * Games and tests that use one hand's thumb and index finger.
- *  - createPinch: Pinch the Butterfly. Move the fingertips onto a butterfly and pinch.
+ *  - createPinch: finger pinch. Move the fingertips onto a circle and pinch.
  *  - createTapping: a fixed test. Tap thumb and index finger as big and fast as is comfortable for 10 seconds.
  * Both first measure the person's own open and closed hand. Thresholds are design choices and not validated.
  */
@@ -35,16 +35,9 @@ function drawFingers(g, p, closed) {
   drawHand(g, p.tip, '#ffd166'); drawHand(g, p.thumb, '#ffd166');
 }
 
-function butterfly(g, x, y, r, color, t) {
-  const flap = 0.75 + 0.25 * Math.sin(t / 140);
-  g.save(); g.translate(x, y); g.lineWidth = 3.5; g.strokeStyle = '#1f1d1a'; g.fillStyle = color; g.lineCap = 'round';
-  for (const s of [-1, 1]) {
-    g.beginPath(); g.ellipse(s * r * 0.5 * flap, -r * 0.3, r * 0.52 * flap, r * 0.46, s * 0.5, 0, 7); g.fill(); g.stroke();
-    g.beginPath(); g.ellipse(s * r * 0.38 * flap, r * 0.36, r * 0.36 * flap, r * 0.32, -s * 0.6, 0, 7); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(0, -r * 0.5); g.quadraticCurveTo(s * r * 0.15, -r * 0.95, s * r * 0.34, -r * 0.9); g.stroke();
-  }
-  g.fillStyle = '#4a3b2a'; g.beginPath(); g.ellipse(0, 0, r * 0.12, r * 0.6, 0, 0, 7); g.fill(); g.stroke();
-  g.restore();
+function target(g, x, y, r, color) {
+  g.beginPath(); g.arc(x, y, r * 0.8, 0, 7); g.fillStyle = color; g.fill();
+  g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
 }
 
 export function createPinch(ctx) {
@@ -62,8 +55,8 @@ export function createPinch(ctx) {
     calibrate: cal => ownRange(ctx, cal),
     begin() {
       detector = new Pinch(thresholds(ctx.cal.closed, ctx.cal.open));
-      ctx.say('Move your fingers onto the butterfly, then pinch.');
-      ctx.count('0 caught');
+      ctx.say('Move your fingers onto the circle, then pinch.');
+      ctx.count('0 pinched');
     },
     frame(dt, now, fresh) {
       const { g } = ctx, r = radius(), p = points(ctx), life = L.life * pace * 1000;
@@ -80,13 +73,13 @@ export function createPinch(ctx) {
             times.push(now - fly.born);
             ctx.sounds.pop();
             ctx.burst(fly.x, fly.y);
-            ctx.count(correct + ' caught');
+            ctx.count(correct + ' pinched');
             fly = null;
             nextAt = now + 700;
           }
         } else if (event === 'release') closed = false;
       }
-      if (fly) butterfly(g, fly.x + Math.sin(now / 500) * 6, fly.y + Math.cos(now / 380) * 5, r, fly.color, now);
+      if (fly) target(g, fly.x, fly.y, r, fly.color);
       if (p) drawFingers(g, p, closed);
     },
     result: () => ({

@@ -88,17 +88,11 @@ export function create(ctx) {
         g.fill();
         if (it.img.complete && it.img.naturalWidth) g.drawImage(it.img, it.x - size / 2, it.y - size / 2, size, size);
       }
-      // a woven basket, the same width as the catching area
-      g.beginPath();
-      g.roundRect(bx - half, by, half * 2, 46, [8, 8, 24, 24]);
-      g.fillStyle = '#d9a566';
+      g.fillStyle = '#ffd166';
       g.fill();
       g.lineWidth = 4;
-      g.strokeStyle = '#1f1d1a';
+      g.strokeStyle = '#10302f';
       g.stroke();
-      g.lineWidth = 2;
-      for (let x = bx - half + 16; x < bx + half - 8; x += 20) { g.beginPath(); g.moveTo(x, by + 8); g.lineTo(x - 6, by + 38); g.stroke(); }
-      g.beginPath(); g.moveTo(bx - half + 4, by + 22); g.lineTo(bx + half - 4, by + 22); g.stroke();
     },
     result() {
       const l = round(percentile(left, 95), 1), r = round(percentile(right, 95), 1);

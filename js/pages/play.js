@@ -1,13 +1,13 @@
 import { Storage } from '../storage.js';
 import { UI } from '../ui.js';
+import { INFO, rowsFor } from '../games/info.js';
 import { h, fill, $ } from '../dom.js';
 import { icon } from '../icons.js';
 import { mountShell } from '../shell.js';
-import { gameById, CLINICAL, childPreset } from '../games/registry.js';
+import { gameById, CLINICAL, childPreset, FIELDS } from '../games/registry.js';
 import { Runner } from '../games/runner.js';
 import { autoDifficulty, DIFFICULTIES } from '../core/progress.js';
 import { nextInPlan, clearPlan } from './plan.js';
-import { pip, url, worldOf, WORLDS } from '../art.js';
 
 const game = gameById(new URLSearchParams(location.search).get('game'));
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -70,12 +70,10 @@ function setup() {
   }
 
   fill($('main'),
-    h('a', { class: 'back', href: 'home.html' }, 'Back to games'),
+    h('a', { class: 'back', href: 'home.html' }, 'Back to exercises'),
     h('div', { class: 'setup' },
       h('section', { class: 'panel-flat' },
-        worldOf(game) && h('img', { class: 'world-banner', src: url(WORLDS[worldOf(game)].ground), alt: '' }),
         h('h1', {}, game.name), h('p', { class: 'lead' }, game.desc),
-        worldOf(game) && h('div', { class: 'pip-say' }, pip('hi'), h('p', { class: 'bubble-say' }, `Welcome to ${WORLDS[worldOf(game)].name}. Ready when you are, and we can stop any time.`)),
         h('ol', { class: 'steps' }, game.steps.map(s => h('li', {}, s))),
         h('button', { class: 'btn btn-quiet', onclick: () => UI.speak(game.steps.join(' ')) }, 'Read aloud')),
       h('section', { class: 'panel-flat' },
@@ -86,7 +84,23 @@ function setup() {
         child && h('p', { class: 'muted' }, 'Child-friendly preset is on for this patient: easy, with bigger targets and shorter, slower rounds where the game offers them. An adult should stay with the child. Not tested with children.'),
         h('label', { class: 'check' }, practice, 'Practise for 20 seconds first (not scored)'),
         h('button', { id: 'btn-start', class: 'btn btn-primary btn-big wide', onclick: start }, icon('play'), 'Start'),
-        next && h('p', { class: 'muted' }, 'Next: ' + next.name))));
+        next && h('p', { class: 'muted' }, 'Next: ' + next.name))),
+    therapistInfo(game));
+}
+
+/** What the exercise works, how to set up, and every value it saves with how to read it. */
+function therapistInfo(game) {
+  const info = INFO[game.id];
+  return h('section', { class: 'panel-flat therapist-info' },
+    h('h2', {}, 'For the therapist'),
+    h('p', {}, h('strong', {}, 'Works: '), info.works),
+    h('p', {}, h('strong', {}, 'Camera and position: '), info.setup),
+    h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'What is recorded'), h('th', { scope: 'col' }, 'How to read it'))),
+      h('tbody', {}, rowsFor(game.id).map(([key, meaning]) => h('tr', {}, h('th', { scope: 'row' }, key === 'accuracy' ? 'Accuracy' : FIELDS[key][0].replace(/ \(.*\)/, '')), h('td', {}, meaning)))))),
+    info.movement && h('p', { class: 'muted small' }, 'The movement measures need "Record movement for the therapist" on in Settings.'),
+    h('p', { class: 'muted small' }, 'Each session also saves how much of the time the body or hand was tracked, and pain and tiredness if asked. See results in Progress and in the Therapist view. ' +
+      'Measures come from one webcam, in 2D, and are not yet checked against clinical instruments. No normal values are built in: compare a person with their own earlier sessions.'));
 }
 
 mountShell('play.html');
