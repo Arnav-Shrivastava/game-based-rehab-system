@@ -50,11 +50,11 @@ function reachMap(reps) {
   if (!pts.length) return null;
   const canvas = h('canvas', { width: 640, height: 320, role: 'img', 'aria-label': 'Where each reach ended, relative to the shoulder', style: { width: '100%', maxWidth: '640px' } });
   requestAnimationFrame(() => {
-    const g = canvas.getContext('2d'), W = 640, H = 320, R = 130, ink = css('--muted') || '#667', line = css('--line') || '#ccc';
+    const g = canvas.getContext('2d'), W = 640, H = 320, R = 122, ink = css('--muted') || '#667', line = css('--line') || '#ccc';
     g.clearRect(0, 0, W, H);
     g.font = '13px sans-serif'; g.textAlign = 'center';
     for (const [side, cx] of [['left', 170], ['right', 470]]) {
-      const cy = 175, out = side === 'right' ? 1 : -1;
+      const cy = 164, out = side === 'right' ? 1 : -1;
       g.strokeStyle = line; g.fillStyle = ink; g.lineWidth = 1;
       for (const d of [1, 2]) { g.beginPath(); g.arc(cx, cy, R * d / 2, 0, 7); g.stroke(); }
       g.beginPath(); g.moveTo(cx - R - 10, cy); g.lineTo(cx + R + 10, cy); g.moveTo(cx, cy - R - 10); g.lineTo(cx, cy + R + 10); g.stroke();
