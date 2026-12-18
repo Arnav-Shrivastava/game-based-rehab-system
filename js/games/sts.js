@@ -65,16 +65,27 @@ function draw(ctx, sc, startedAt, now, reps, game) {
   g.fillStyle = 'rgba(16,48,47,.55)'; g.beginPath(); g.roundRect(x - 14, top - 10, 52, bottom - top + 20, 14); g.fill();
   g.fillStyle = sc.state === 'stand' ? '#1e9e5a' : '#ffd166'; g.fillRect(x - 6, bottom - f * (bottom - top), 36, f * (bottom - top));
   for (const t of [sc.low, sc.high]) { const y = bottom - clamp(t / 0.9, 0, 1) * (bottom - top); g.fillStyle = '#fff'; g.fillRect(x - 10, y - 1, 44, 2); }
+  g.fillStyle = 'rgba(31,29,26,.75)'; g.beginPath(); g.roundRect(w / 2 - 80, h - (game ? 62 : 78), 160, 52, 14); g.fill();
   g.fillStyle = '#fff'; g.font = 'bold 40px sans-serif';
-  g.fillText(startedAt == null ? 'Ready' : ((now - startedAt) / 1000).toFixed(1) + ' s', w / 2, h - 40);
+  g.fillText(startedAt == null ? 'Ready' : ((now - startedAt) / 1000).toFixed(1) + ' s', w / 2, h - (game ? 26 : 40));
   if (!game) return;
   // a plant that grows with every stand
   const cx = w / 2, base = h - 130, grow = Math.min(1, sc.count / reps), tall = 40 + 220 * grow;
-  g.strokeStyle = '#5a3d1e'; g.lineWidth = 6; g.beginPath(); g.moveTo(cx - 60, base + 10); g.lineTo(cx + 60, base + 10); g.stroke();
-  g.strokeStyle = '#2f8f4e'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, base + 10); g.lineTo(cx, base + 10 - tall); g.stroke();
+  // drawn with the same ink outline as the rest of the garden
+  const ink = '#1f1d1a', top2 = base + 10 - tall;
+  const stroke = (color, width, from, to) => { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.moveTo(...from); g.lineTo(...to); g.stroke(); };
+  const fillInk = color => { g.fillStyle = color; g.fill(); g.strokeStyle = ink; g.lineWidth = 3; g.stroke(); };
+  g.lineCap = 'round';
+  stroke(ink, 14, [cx, base + 8], [cx, top2]); stroke('#4fae5f', 8, [cx, base + 8], [cx, top2]);
   for (let i = 0; i < sc.count; i++) {
-    const y = base - (i + 1) * (tall / (reps + 1)), s = i % 2 ? 1 : -1;
-    g.fillStyle = '#3fae63'; g.beginPath(); g.ellipse(cx + s * 26, y, 24, 11, s * -0.5, 0, 7); g.fill();
+    const y = base - (i + 1) * (tall / (reps + 1)), side = i % 2 ? 1 : -1;
+    g.beginPath(); g.ellipse(cx + side * 27, y, 25, 12, side * -0.5, 0, 7); fillInk('#8fcf7a');
   }
-  if (sc.count >= reps) { g.fillStyle = '#e0457b'; g.beginPath(); g.arc(cx, base + 10 - tall - 14, 20, 0, 7); g.fill(); g.fillStyle = '#ffd166'; g.beginPath(); g.arc(cx, base + 10 - tall - 14, 8, 0, 7); g.fill(); }
+  if (sc.count >= reps) {
+    for (let i = 0; i < 8; i++) { const t = i * Math.PI / 4; g.beginPath(); g.ellipse(cx + Math.cos(t) * 22, top2 - 16 + Math.sin(t) * 22, 15, 9, t, 0, 7); fillInk('#f6c945'); }
+    g.beginPath(); g.arc(cx, top2 - 16, 14, 0, 7); fillInk('#8a5a2b');
+  }
+  // the pot
+  g.beginPath(); g.moveTo(cx - 52, base + 4); g.lineTo(cx + 52, base + 4); g.lineTo(cx + 40, base + 46); g.lineTo(cx - 40, base + 46); g.closePath(); fillInk('#d9774b');
+  g.beginPath(); g.roundRect(cx - 60, base - 6, 120, 16, 6); fillInk('#e6895e');
 }

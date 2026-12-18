@@ -166,6 +166,10 @@ async function cursorScenario() {
       if (pick) { const q = pick.getBoundingClientRect(); window.__handScreen = { x: q.left + q.width / 2 - st.left, y: q.top + q.height / 2 - st.top }; } else window.__handScreen = { x: 5, y: 5 };
       return JSON.stringify({ over: !!other && pick === other, n: balls.length, hand: window.__handScreen, text: document.getElementById('overlay').innerText.slice(0, 60) });
     })()`));
+    if (step === 6 && process.env.E2E_SHOTS) {
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(process.env.E2E_SHOTS, 'play-find.png'), Buffer.from(shot.result.data, 'base64'));
+    }
     if (step % 8 === 0 && process.env.E2E_DEBUG) console.log('  ..', step, JSON.stringify(r), await run('document.getElementById("say").textContent'));
     if (r.over) { wrongTried = true; await sleep(1500); } // long enough to press the wrong ball by holding
     await sleep(250);
